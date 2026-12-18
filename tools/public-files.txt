@@ -84,6 +84,10 @@ data/presets.json
 data/settings_catalog.json
 docs/CODE_SIGNING_POLICY.md
 docs/release_notes/RELEASE_NOTES_v2.0.1.md
+docs/screenshots/dashboard.png
+docs/screenshots/settings.png
+docs/screenshots/mods.png
+docs/screenshots/logs.png
 pkg/ArkServerStudio.spec
 pkg/appinfo.py
 pkg/build.bat

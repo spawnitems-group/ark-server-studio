@@ -1,15 +1,25 @@
 # SpawnItems ARK Server Studio
 
-Official repository created and maintained by **Patrik Mozejko (SpawnItems)** · [spawnitems-group.gitlab.io](https://spawnitems-group.gitlab.io) · [GitLab](https://gitlab.com/spawnitems-group/arkserver-studio) · [GitHub](https://github.com/spawnitems-group/ark-server-studio) · [MIT License](LICENSE)
+**[English ↓](#english)** · [Deutsche Anleitung](#schnellstart-in-3-schritten) · [Changelog](CHANGELOG.md)
 
-☕ **Ko-fi:** https://ko-fi.com/spawnitems (Das Tool ist und bleibt kostenlos und Open Source. Wenn es dir hilft, freue ich mich über einen Kaffee.)
+### Deine Welt. Deine Regeln. Dein ARK.
 
-**Kostenloses Studio für eigene Server von ARK: Survival Ascended (ASA) unter Windows** (Version 2, Nachfolger des SpawnItems Ark Server Managers).
-Installieren, starten, einstellen, sichern und automatisieren, ohne INI-Dateien anzufassen und ohne Python-Installation.
+Wie lange soll ein Rex zum Aufwachsen brauchen? Welche Mods kommen mit? Mit **ARK Server Studio** richtest du deinen eigenen **ARK: Survival Ascended**-Server auf dem Windows-PC ein. Du bestimmst die Regeln, das Studio installiert den Server über SteamCMD und erstellt die Beitrittsanleitung für deine Freunde.
 
-> *English version below → [English](#english)*
+**Kostenlos** · Windows 10/11 x64 · DE / EN · [MIT](LICENSE) · Keine Telemetrie
 
----
+**[Studio entdecken →](https://spawnitems-group.gitlab.io/de/ark-server-studio/)** &nbsp; · &nbsp; [Download GitHub](https://github.com/spawnitems-group/ark-server-studio/releases/latest) &nbsp; · &nbsp; [Download GitLab](https://gitlab.com/spawnitems-group/arkserver-studio/-/releases/permalink/latest)
+
+[![Dashboard mit Serverstatus, Spielern, CPU und RAM](docs/screenshots/dashboard.png)](https://spawnitems-group.gitlab.io/de/ark-server-studio/#studio)
+
+*Studio mit Testdaten. Ein Klick auf das Dashboard öffnet die interaktive Produkttour.*
+
+| Zuchtzeiten planen | Mods zusammenstellen | Start live verfolgen |
+| --- | --- | --- |
+| [![Wachstumsraten und Einstellungen](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Mod-Liste mit Crossplay-Hinweis](docs/screenshots/mods.png)](docs/screenshots/mods.png) | [![Serverprotokoll mit simuliertem Fehler](docs/screenshots/logs.png)](docs/screenshots/logs.png) |
+| Sieh, wie sich deine Werte auf Aufzucht und Prägung auswirken. | Füge einen CurseForge-Link ein und passe die Ladereihenfolge an. | Lies das Protokoll im Server-Tab, auch wenn RCON noch nicht antwortet. |
+
+**Wenn ein Patch kommt** · Der optionale Autopilot warnt die Gruppe per Countdown, speichert die Welt und legt ein Backup an. Nach dem Update von Server und Mods prüft er, ob ihr wieder online seid.
 
 ## Inhalt
 
@@ -35,14 +45,9 @@ Installieren, starten, einstellen, sichern und automatisieren, ohne INI-Dateien 
 **Voraussetzungen:** Windows 10 oder 11 (64-bit), etwa **16 GB RAM** frei pro Server, **ca. 20 GB** freier Speicher
 (Server ~15 GB plus Spielstände und Backups) und eine Internetverbindung. ARK selbst musst du auf diesem PC **nicht** besitzen.
 
-1. **Entpacken.** Lade `ARK-Server-Studio-v<Version>-windows.zip` von der [Releases-Seite](https://gitlab.com/spawnitems-group/arkserver-studio/-/releases) herunter. Rechtsklick auf die ZIP → *Eigenschaften* → unten bei
-   *Sicherheit* „**Zulassen**“ anhaken → *OK*. Dann die ZIP **komplett** entpacken, z. B. nach `C:\ARK_Server_Studio`
-   (der Ordner `_internal` gehört dazu, bitte nicht nur die EXE kopieren). Tipp: `CREATE_DESKTOP_SHORTCUT.bat` legt eine
-   Verknüpfung mit dem SpawnItems-Logo auf dem Desktop und im Startmenü an.
-2. **Starten.** Doppelklick auf **`ARK_Server_Studio.exe`**. Zeigt Windows „Der Computer wurde durch Windows geschützt“,
-   klicke auf *Weitere Informationen* → *Trotzdem ausführen*. Das kommt, weil das Programm nicht kostenpflichtig signiert ist.
-   Das Studio öffnet sich in einem eigenen Fenster und legt unten rechts ein Symbol im Infobereich an.
-3. **Assistent folgen.** Karte wählen → Servername, Passwort und Spielerzahl eingeben → **„Installieren & starten“**.
+1. **Paket prüfen und entpacken.** Lade das Windows-ZIP und `SHA256SUMS.txt` aus demselben Release herunter. Vergleiche den SHA-256-Wert der ZIP mit dem Eintrag für ihren Dateinamen. Entpacke das gesamte Archiv. Der Ordner `_internal` gehört neben die EXE.
+2. **Starten.** Öffne **`ARK_Server_Studio.exe`**. Das Studio öffnet ein eigenes Fenster und legt ein Symbol im Infobereich an.
+3. **Dem Assistenten folgen.** Karte wählen → Servername, Passwort und Spielerzahl eingeben → **„Installieren & starten“**.
    Das Studio lädt den Server über SteamCMD (~15 GB, Fortschritt mit Restzeit), schreibt alle Einstellungen und startet ihn.
    Der erste Start dauert **3–5 Minuten**, bis die Welt erzeugt ist. Sobald die Statusanzeige **„Online“** zeigt, kannst du beitreten.
 
@@ -293,16 +298,35 @@ ARK: Survival Ascended ist eine Marke der jeweiligen Inhaber.*
 <a id="english"></a>
 ## English
 
-**SpawnItems ARK Server Studio** (v2, successor of the SpawnItems Ark Server Manager) is a free Windows manager for ARK: Survival Ascended dedicated servers. It is a single
-folder with an `.exe`, needs no Python, and has a German/English UI.
+[Deutsch ↑](#spawnitems-ark-server-studio) · [Quick start](#quick-start) · [Joining](#joining) · [Features](#features)
+
+### Your world. Your rules. Your ARK.
+
+How long should it take to raise a Rex? Which mods will your tribe bring along? Host your own **ARK: Survival Ascended** server on Windows with **ARK Server Studio**. Choose the rules and let Studio install the server through SteamCMD and prepare joining instructions for your friends.
+
+**Free** · Windows 10/11 x64 · DE / EN · [MIT](LICENSE) · No telemetry
+
+**[Explore the studio →](https://spawnitems-group.gitlab.io/ark-server-studio/)** &nbsp; · &nbsp; [Download GitHub](https://github.com/spawnitems-group/ark-server-studio/releases/latest) &nbsp; · &nbsp; [Download GitLab](https://gitlab.com/spawnitems-group/arkserver-studio/-/releases/permalink/latest)
+
+[![Dashboard with server status, players, CPU and memory](docs/screenshots/dashboard.png)](https://spawnitems-group.gitlab.io/ark-server-studio/#studio)
+
+*German interface with sample data. Click the dashboard to open the interactive tour in English.*
+
+| Plan breeding times | Build your mod list | Watch startup live |
+| --- | --- | --- |
+| [![Server settings and growth rates](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Mod list with crossplay warning](docs/screenshots/mods.png)](docs/screenshots/mods.png) | [![Server log with a simulated error](docs/screenshots/logs.png)](docs/screenshots/logs.png) |
+| See how your rates affect maturation and imprint timing. | Paste a CurseForge link and adjust the load order. | Read the log in the server tab even before RCON responds. |
+
+**When a patch lands** · Enable autopilot to warn players with a countdown, save the world and create a backup. After updating the server and mods, Studio checks that your world is back online.
+
+**Before you start** · Allow about 16 GB of free RAM per server and at least 20 GB of disk space. Leave extra room for mods and backups. The host needs internet access. You only need the game to play.
 
 ### Quick start
-1. Download `ARK-Server-Studio-v<version>-windows.zip` from the [releases page](https://gitlab.com/spawnitems-group/arkserver-studio/-/releases). Right-click it → *Properties* → tick **Unblock**, then extract the **whole** zip
-   (keep the `_internal` folder next to the exe).
-2. Run **`ARK_Server_Studio.exe`**. If SmartScreen appears, click *More info → Run anyway*, because the exe is unsigned.
+1. Download the Windows ZIP and `SHA256SUMS.txt` from the same release. Compare the ZIP’s SHA-256 hash with the entry for its filename. Extract the entire archive and keep `_internal` next to the executable.
+2. Run **`ARK_Server_Studio.exe`**.
 3. Follow the wizard: map → name/password/slots → **Install & start**. The ~15 GB download shows progress and ETA. The first boot takes 3–5 min.
 
-Try it without ARK: `ARK_Server_Studio.exe --sim` (simulated SteamCMD and server).
+**Try it first** · Run `ARK_Server_Studio.exe --sim` to simulate SteamCMD and the server. Use test folders and sample data because selected paths and network requests can still be real.
 
 ### Joining
 - **PC** — Join ARK → Unofficial → Show Player Servers. For protected servers, enable **Show Password Protected Servers** and enter the password in game.
