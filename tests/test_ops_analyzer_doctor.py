@@ -274,6 +274,7 @@ class DoctorTests(DoctorEnv):
     @patch.object(D, "_elevated", return_value=0)
     @patch.object(D, "cert_status", return_value={"root_ca1": False})
     @patch.object(D, "AMAZON_ROOT_CA1_SHA1", hashlib.sha1(b"x").hexdigest().upper())
+    @patch.dict("os.environ", {"SystemRoot": "C:/Windows"})
     def test_cert_postcheck(self, status, elevate):
         self.doc.is_windows = True
         job = self.jobs.get(self.doc.fix(self.sid, "install_amazon_certs")["job"]["id"])
