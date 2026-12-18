@@ -1,0 +1,88 @@
+{
+ "console": {
+  "bc": {
+   "empty": "Bitte gib eine Nachricht ein.",
+   "help": "Erscheint groß in der Bildschirmmitte aller Spieler.",
+   "label": "Nachricht",
+   "placeholder": "z. B. Bosskampf um 20:00 – Treffpunkt am Obelisken!",
+   "send": "Senden",
+   "title": "Rundnachricht an alle"
+  },
+  "clear": "Leeren",
+  "confirm": {
+   "dangerBody": "Dieser Befehl kann Spieldaten löschen oder ändern und lässt sich nicht rückgängig machen. Im Zweifel vorher ein Backup machen (Backups → Jetzt sichern).",
+   "dangerCheck": "Mir ist klar, dass das nicht rückgängig zu machen ist",
+   "dangerTitle": "{cmd} ausführen?",
+   "disruptBody": "Dieser Befehl betrifft Spieler auf dem Server.",
+   "disruptTitle": "{cmd} ausführen?",
+   "exitBody": {
+    "one": "1 Spieler ist online und bekommt keine Warnung. Besser „Stoppen“ in der Übersicht nutzen – das warnt die Spieler und speichert vorher.",
+    "other": "{n} Spieler sind online und bekommen keine Warnung. Besser „Stoppen“ in der Übersicht nutzen – das warnt die Spieler und speichert vorher."
+   },
+   "exitBtn": "Jetzt herunterfahren",
+   "exitCheck": "Mir ist klar, dass Spieler nicht gewarnt werden",
+   "exitTitle": "Server sofort herunterfahren?",
+   "run": "Befehl ausführen",
+   "wildBody": "Alle wilden Kreaturen werden entfernt und die Welt spawnt sie in den nächsten Minuten neu. Gezähmte Dinos sind sicher. Spieler bemerken evtl. kurz Lag.",
+   "wildBtn": "Wilde Dinos neu spawnen",
+   "wildTitle": "Alle wilden Dinos neu spawnen?",
+   "wildWord": "RESPAWN"
+  },
+  "connected": "Mit RCON auf {addr} verbunden (das Passwort erledigen wir für dich)",
+  "connectedNoPort": "Mit RCON verbunden (das Passwort erledigen wir für dich)",
+  "copy": "Kopieren",
+  "emptyOut": "Bereit. Gib unten einen Befehl ein oder nutze eine Schnellaktion.",
+  "error": "Der Befehl ist fehlgeschlagen.",
+  "goDashboard": "Zur Übersicht",
+  "historyHint": "↑ Verlauf",
+  "inputLabel": "Befehl",
+  "kbd": {
+   "choose": "auswählen",
+   "complete": "vervollständigen",
+   "send": "senden"
+  },
+  "lead": "Schick Admin-Befehle direkt an den laufenden Server. Fang einfach an zu tippen – die Vorschläge erklären jeden Befehl.",
+  "log": {
+   "empty": "Warte auf Log-Zeilen…",
+   "intro": "RCON ist gerade nicht erreichbar – hier siehst du stattdessen das Live-Server-Log.",
+   "none": "Das Log ist bisher leer.",
+   "unavailable": "Das Server-Log kann noch nicht gelesen werden."
+  },
+  "mode": {
+   "log": "Live-Server-Log",
+   "rcon": "RCON-Konsole"
+  },
+  "noResponse": "Gesendet. Der Server hat nicht geantwortet – bei diesem Befehl ist das normal.",
+  "off": {
+   "rconText": "Er läuft, aber die Fernkonsole antwortet nicht. Der Doktor kann RCON-Port und Passwort für dich prüfen.",
+   "rconTitle": "Der Server antwortet nicht über RCON",
+   "startingText": "Der Server lädt die Welt (meist 2–4 Min.). Bis dahin siehst du unten das Live-Log.",
+   "startingTitle": "Die Konsole verbindet sich gleich",
+   "stoppedText": "Starte ihn, um Befehle zu senden. Unten siehst du die letzten Zeilen seines Logs.",
+   "stoppedTitle": "Der Server läuft nicht"
+  },
+  "outputLabel": "Konsolenausgabe",
+  "placeholder": "Befehl eingeben, z. B. SaveWorld",
+  "placeholderOff": "Befehle gehen, sobald der Server läuft",
+  "quick": {
+   "broadcast": "Rundnachricht",
+   "list": "Spieler auflisten",
+   "morning": "Auf Morgen stellen",
+   "save": "Welt speichern",
+   "title": "Schnellaktionen",
+   "wildDinos": "Wilde Dinos neu spawnen…"
+  },
+  "risk": {
+   "asks": "Mit Rückfrage",
+   "disruptive": "Störend",
+   "unverified": "evtl. ohne Wirkung"
+  },
+  "runDoctor": "Doktor starten",
+  "safetyNote": "Befehle, die die Welt verändern oder Spieler entfernen, fragen immer vorher nach.",
+  "send": "Senden",
+  "suggestions": "Befehlsvorschläge",
+  "tips": "↑/↓ blättert durch deine letzten Befehle. Spieler-IDs findest du auf der Spieler-Seite. Viele Chat-Befehle antworten nicht – das ist in Ordnung.",
+  "tipsTitle": "Gut zu wissen",
+  "title": "Konsole"
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "console": {
+  "bc": {
+   "empty": "Please enter a message.",
+   "help": "Shown big in the middle of every player’s screen.",
+   "label": "Message",
+   "placeholder": "e.g. Boss fight at 20:00 – meet at the obelisk!",
+   "send": "Send",
+   "title": "Broadcast to everyone"
+  },
+  "clear": "Clear",
+  "confirm": {
+   "dangerBody": "This command can delete or change game data and can’t be undone. If unsure, make a backup first (Backups → Back up now).",
+   "dangerCheck": "I understand this can’t be undone",
+   "dangerTitle": "Run {cmd}?",
+   "disruptBody": "This command affects players on the server.",
+   "disruptTitle": "Run {cmd}?",
+   "exitBody": {
+    "one": "1 player is online and gets no warning. Better use “Stop” on the overview – it warns players and saves first.",
+    "other": "{n} players are online and get no warning. Better use “Stop” on the overview – it warns players and saves first."
+   },
+   "exitBtn": "Shut down now",
+   "exitCheck": "I know players get no warning",
+   "exitTitle": "Shut the server down immediately?",
+   "run": "Run command",
+   "wildBody": "Every wild creature is removed and the world respawns them fresh over the next minutes. Tamed dinos are safe. Players may notice a short lag.",
+   "wildBtn": "Respawn wild dinos",
+   "wildTitle": "Respawn all wild dinos?",
+   "wildWord": "RESPAWN"
+  },
+  "connected": "Connected to RCON on {addr} (the password is handled for you)",
+  "connectedNoPort": "Connected to RCON (the password is handled for you)",
+  "copy": "Copy",
+  "emptyOut": "Ready. Type a command below or use a quick action.",
+  "error": "The command failed.",
+  "goDashboard": "Go to overview",
+  "historyHint": "↑ history",
+  "inputLabel": "Command",
+  "kbd": {
+   "choose": "choose",
+   "complete": "complete",
+   "send": "send"
+  },
+  "lead": "Send admin commands directly to the running server. Start typing – suggestions explain every command.",
+  "log": {
+   "empty": "Waiting for log lines…",
+   "intro": "RCON isn’t available right now – here is the live server log instead.",
+   "none": "The log is empty so far.",
+   "unavailable": "The server log can’t be read yet."
+  },
+  "mode": {
+   "log": "Live server log",
+   "rcon": "RCON console"
+  },
+  "noResponse": "Sent. The server gave no answer – that’s normal for this command.",
+  "off": {
+   "rconText": "It is running, but the remote console doesn’t respond. The Doctor can check the RCON port and password for you.",
+   "rconTitle": "The server isn’t answering RCON",
+   "startingText": "The server is loading the world (usually 2–4 min). Until then you see the live log below.",
+   "startingTitle": "The console connects in a moment",
+   "stoppedText": "Start it to send commands. Below you see the last lines of its log.",
+   "stoppedTitle": "The server is not running"
+  },
+  "outputLabel": "Console output",
+  "placeholder": "Type a command, e.g. SaveWorld",
+  "placeholderOff": "Commands are possible once the server is running",
+  "quick": {
+   "broadcast": "Broadcast",
+   "list": "List players",
+   "morning": "Set to morning",
+   "save": "Save world",
+   "title": "Quick actions",
+   "wildDinos": "Respawn wild dinos…"
+  },
+  "risk": {
+   "asks": "Asks first",
+   "disruptive": "Disruptive",
+   "unverified": "may not work"
+  },
+  "runDoctor": "Run Doctor",
+  "safetyNote": "Commands that change the world or remove players always ask before they run.",
+  "send": "Send",
+  "suggestions": "Command suggestions",
+  "tips": "↑/↓ browses your last commands. Player IDs are on the Players page. Many chat commands give no answer – that’s fine.",
+  "tipsTitle": "Good to know",
+  "title": "Console"
+ }
+}

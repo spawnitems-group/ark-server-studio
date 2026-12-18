@@ -1,0 +1,95 @@
+{
+ "notifications": {
+  "add": "Add Discord webhook",
+  "allServers": "All servers",
+  "connected": "Connected",
+  "critical": "Critical",
+  "del": {
+   "body": "No more messages are sent to this Discord channel.",
+   "confirm": "Delete webhook",
+   "title": "Delete “{name}”?"
+  },
+  "discord": "Discord",
+  "ed": {
+   "delete": "Delete",
+   "editTitle": "Edit Discord webhook",
+   "events": "What should we tell you?",
+   "howTitle": "Where do I find the link?",
+   "name": "Name",
+   "nameHelp": "For you, e.g. the channel name.",
+   "newTitle": "Add Discord webhook",
+   "noEvents": "Pick at least one event.",
+   "saveTest": "Save & test",
+   "scope": "For which servers?",
+   "url": "Webhook link",
+   "urlHelp": "Keep it secret – anyone with this link can post in your channel.",
+   "urlInvalid": "That isn’t a Discord webhook link. It starts with https://discord.com/api/webhooks/…",
+   "urlRequired": "Please paste the webhook link from Discord."
+  },
+  "editName": "Edit {name}",
+  "empty": {
+   "text": "Tell your community when the server restarts, crashes or gets an update – fully automatic.",
+   "title": "No Discord channel yet"
+  },
+  "enableName": "{name} on/off",
+  "ev": {
+   "backup": "Backup finished",
+   "backup_failed": "Backup failed",
+   "countdown": "Restart warnings (15/5/1 min)",
+   "crash": "Server crashed or watchdog gave up",
+   "player_join": "Player joined",
+   "player_leave": "Player left",
+   "start": "Server started / online",
+   "stop": "Server stopped",
+   "update": "Game or mod update installed"
+  },
+  "evHelp": {
+   "backup": "One message per backup – can be chatty.",
+   "backup_failed": "Recommended – your world might not be protected.",
+   "countdown": "Can be chatty on busy servers.",
+   "crash": "Recommended – so you can react quickly.",
+   "player_join": "Can be chatty on busy servers.",
+   "player_leave": "Can be chatty on busy servers.",
+   "start": "“Server is back online” with join info.",
+   "stop": "Planned or manual stops.",
+   "update": "Which version was installed."
+  },
+  "howto": "In Discord: Server settings → Integrations → Webhooks → New webhook → Copy webhook URL, then paste it here.",
+  "lead": "Get told when something important happens – on Discord or as a Windows notification.",
+  "noUrl": "No link",
+  "noUrlHint": "Add the webhook link to activate",
+  "notSet": "Not set up",
+  "preview": "Preview",
+  "previewAria": "Example Discord messages",
+  "previewHint": "How it looks in Discord",
+  "privacy": "Passwords and your admin password are never sent to Discord.",
+  "pv": {
+   "crashText": "Restarting automatically (attempt 1 of 3). The world was saved 2 minutes before.",
+   "crashTitle": "🔴 Server crashed – {name}",
+   "map": "Map",
+   "onlineText": "Join: search for “{name}” in the server list.",
+   "onlineTitle": "🟢 Server is back online",
+   "players": "Players",
+   "today": "Today at {time}",
+   "uptime": "Uptime"
+  },
+  "someServers": "Only some servers",
+  "summary": {
+   "one": "1 event · {servers}",
+   "other": "{n} events · {servers}"
+  },
+  "test": "Send test",
+  "title": "Notifications",
+  "toast": {
+   "deleted": "Webhook deleted",
+   "off": "Discord messages are paused",
+   "on": "Discord messages are on",
+   "testCheck": "Have a look in your Discord channel.",
+   "testFailed": "Discord didn’t accept the test",
+   "testSent": "Test message sent"
+  },
+  "winHelp": "For crashes, failed backups and finished updates – also when the app window is closed (tray).",
+  "winToggle": "Show Windows notifications",
+  "windows": "Windows notifications"
+ }
+}

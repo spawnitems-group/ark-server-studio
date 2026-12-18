@@ -1,0 +1,80 @@
+{
+ "logs": {
+  "boxLabel": "Log lines, newest first",
+  "copied": "Log copied – passwords are removed",
+  "copy": "Copy for support",
+  "dismiss": "Dismiss",
+  "empty": {
+   "clear": "Reset filters",
+   "filterText": "Try a shorter word or turn the level filters back on.",
+   "filterTitle": "No line matches",
+   "gameStopped": "The game log is written while the server runs. Start it and lines appear here live.",
+   "text": "New lines appear here live.",
+   "title": "No log lines yet"
+  },
+  "evidence": {
+   "one": "Show the log line",
+   "other": "Show {n} log lines"
+  },
+  "explain": "Explain problems",
+  "explainLine": "Explain this line",
+  "explainNone": "Nothing we recognise",
+  "explainShort": "Explain",
+  "explainTitle": "What this means",
+  "file": {
+   "game": "ShooterGame.log",
+   "manager": "manager.log",
+   "stdout": "Server output"
+  },
+  "fixDone": "Done – fixed.",
+  "fixFailed": "That didn’t work.",
+  "fixIt": "Fix it",
+  "fixRunning": "Fixing…",
+  "lead": "Everything the server and the manager write down. Problems we recognise are explained in plain words.",
+  "level": {
+   "error": "Errors",
+   "info": "Info",
+   "warn": "Warnings"
+  },
+  "levels": "Show levels",
+  "live": "Live",
+  "lv": {
+   "error": "ERROR",
+   "info": "INFO",
+   "warn": "WARN"
+  },
+  "newLines": {
+   "one": "1 new line – show",
+   "other": "{n} new lines – show"
+  },
+  "newestFirst": "newest first",
+  "noFindings": "No known problems found in the latest log and crash reports.",
+  "open": {
+   "backups": "Open backups",
+   "doctor": "Open Doctor",
+   "mods": "Open mods",
+   "settings": "Open settings",
+   "updates": "Open updates"
+  },
+  "openPage": "Open",
+  "recognised": "We recognised a known problem: {title}",
+  "reportHead": "ARK Server Studio log excerpt",
+  "runDoctor": "Run Doctor",
+  "search": "Search the log",
+  "showing": "showing {shown} of {total} lines",
+  "source": "Log source",
+  "src": {
+   "game": "ARK server",
+   "manager": "Manager",
+   "stdout": "Server output"
+  },
+  "srcHelp": {
+   "game": "ShooterGame.log – what the game server writes",
+   "manager": "What this app did (starts, backups, updates…)",
+   "stdout": "Raw console output of the server process"
+  },
+  "title": "Logs",
+  "unknownLine": "We don’t know this message yet. Often it is harmless. If something doesn’t work, the Doctor checks the usual causes – or copy the log for support.",
+  "whatToDo": "What to do:"
+ }
+}

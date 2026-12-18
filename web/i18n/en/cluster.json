@@ -1,0 +1,187 @@
+{
+ "cluster": {
+  "act": {
+   "restart_all": "Restart all",
+   "start_all": "Start all",
+   "stop_all": "Stop all",
+   "update_all": "Update all"
+  },
+  "add": "Add",
+  "addExisting": "Add an existing server",
+  "addExistingPh": "Choose a server…",
+  "addMap": "Add a new map",
+  "addMapBtn": "Add map",
+  "addMapTitle": "Add a map to {name}",
+  "advHelp": "Allow uploading and downloading separately, and set how long uploads are kept.",
+  "advanced": "Fine-tune (for experts)",
+  "confirm": {
+   "order": "Order: {order}",
+   "restart_all": {
+    "one": "1 server is saved and restarted ({players} players online).",
+    "other": "{n} servers are saved and restarted one after another ({players} players online)."
+   },
+   "restart_allTitle": "Restart all servers of {name}?",
+   "stop_all": {
+    "one": "1 server is saved and stopped ({players} players online).",
+    "other": "{n} servers are saved and stopped ({players} players online)."
+   },
+   "stop_allTitle": "Stop all servers of {name}?",
+   "update_all": {
+    "one": "The server is backed up, updated and started again ({players} players online).",
+    "other": "All {n} servers are backed up, updated and started again in order ({players} players online)."
+   },
+   "update_allTitle": "Update all servers of {name}?",
+   "warn": "Warn players before"
+  },
+  "copyX": "Copy {what}",
+  "create": "Create cluster",
+  "del": {
+   "body": {
+    "one": "The server stays with its world – it is just no longer part of a cluster. Uploaded characters, dinos and items in the transfer folder are kept on disk.",
+    "other": "All {n} servers stay with their worlds – they just stop being connected. Uploaded characters, dinos and items in the transfer folder are kept on disk."
+   },
+   "check": "Players can’t travel between these maps any more",
+   "confirm": "Delete cluster",
+   "title": "Delete the cluster “{name}”?"
+  },
+  "delete": "Delete cluster…",
+  "dir": "Shared transfer folder",
+  "dirDefault": "Chosen automatically",
+  "dirHelp": "Uploaded characters, dinos and items are stored here.",
+  "empty": {
+   "text": "A cluster connects several maps. We set up the shared ID, the transfer folder and the ports for you.",
+   "title": "No cluster yet"
+  },
+  "ex": {
+   "maps": "Several maps",
+   "mapsText": "e.g. The Island + Scorched Earth – each keeps its own world.",
+   "safe": "You decide what may travel",
+   "safeText": "Characters, dinos and items can each be allowed or blocked.",
+   "travel": "Travel with your stuff",
+   "travelText": "Players upload at an obelisk or terminal and download on the other map."
+  },
+  "exp": {
+   "chars": "Keep uploaded characters (hours)",
+   "dinos": "Keep uploaded dinos (hours)",
+   "items": "Keep uploaded items (hours)"
+  },
+  "hoursHelp": "0 = no limit",
+  "id": "Cluster ID",
+  "idHelp": "Same ID = players can travel between these servers.",
+  "inst": {
+   "explain": "Every map always keeps its own world and save, no matter which option you choose.",
+   "label": "Server files for new maps",
+   "own": "Own installation per map",
+   "ownDesc": "Each map gets its own copy (~15 GB each) and can have different settings.",
+   "recommended": "Recommended",
+   "shared": "Share the existing installation",
+   "sharedDesc": "Uses “{name}”. Saves ~15 GB of disk space and updates only once. Settings (rates etc.) are shared."
+  },
+  "lead": "Run several maps and let players travel between them with their character, dinos and items.",
+  "linked": {
+   "one": "1 server linked",
+   "other": "{n} servers linked"
+  },
+  "max": {
+   "dinos": "Max. uploaded dinos per player",
+   "items": "Max. uploaded items per player"
+  },
+  "members": "Servers in this cluster",
+  "menu": "More actions for {name}",
+  "noMembers": "No server in this cluster yet.",
+  "orderHint": "Servers are started one after another, {s} s apart, so your PC isn’t overloaded.",
+  "ownInstalls": {
+   "one": "1 installation",
+   "other": "{n} installations"
+  },
+  "paid": "Paid DLC",
+  "ramHint": {
+   "one": "Each server needs about {gb} GB RAM. With {total} GB you can comfortably run 1 map at a time.",
+   "other": "Each server needs about {gb} GB RAM. With {total} GB you can comfortably run {n} maps at the same time."
+  },
+  "ramHintGeneric": "Each server needs about {gb} GB RAM – plan your cluster size with your PC in mind.",
+  "removeMember": "Remove {name} from the cluster",
+  "rename": "Rename",
+  "rm": {
+   "body": "The server and its world stay. Players can no longer travel to and from it after its next restart.",
+   "confirm": "Remove from cluster",
+   "title": "Remove {name} from the cluster?"
+  },
+  "rule": {
+   "dinos": "Dinos can travel",
+   "items": "Items can travel",
+   "survivors": "Characters can travel"
+  },
+  "ruleHelp": {
+   "dinos": "Tamed creatures can be uploaded and downloaded.",
+   "items": "Items, resources and gear can be uploaded and downloaded.",
+   "survivors": "Players take their survivor with level and engrams to another map."
+  },
+  "rules": "What may travel?",
+  "rulesHint": "Applies to all servers of this cluster after their next restart.",
+  "runningN": "{n}/{total} running",
+  "sep": {
+   "down": {
+    "dinos": "Dinos may be downloaded",
+    "items": "Items may be downloaded",
+    "survivors": "Characters may arrive"
+   },
+   "up": {
+    "dinos": "Dinos may be uploaded",
+    "items": "Items may be uploaded",
+    "survivors": "Characters may leave this cluster’s maps"
+   }
+  },
+  "sharedInstall": "share one installation",
+  "title": "Cluster",
+  "toast": {
+   "added": "Server added to the cluster",
+   "created": "Cluster “{name}” created",
+   "createdText": "Restart the servers so players can travel.",
+   "deleted": "Cluster deleted",
+   "done": "Cluster action finished",
+   "failed": "The cluster action failed",
+   "mapAdded": "Map added – install and start it from its overview.",
+   "removed": "Server removed from the cluster",
+   "restartHint": "OK",
+   "restart_all": "Restarting all servers…",
+   "rulesSaved": "Travel rules saved – active after the next restart",
+   "start_all": "Starting all servers one after another…",
+   "stop_all": "Stopping all servers…",
+   "update_all": "Updating all servers…"
+  },
+  "unnamed": "Cluster",
+  "warn": {
+   "mods": "Players can’t take modded items or dinos to a map without the same mod. Use the same mod list on every server.",
+   "modsTitle": "Mods differ between the servers",
+   "restart": "Some changes take effect after the next restart of the servers.",
+   "single": "Add a second map so players can travel."
+  },
+  "wz": {
+   "defaultName": "My cluster",
+   "existing": "Your existing servers",
+   "finish": "Create cluster",
+   "intro": "Give your cluster a name. Players don’t see it – it’s for you.",
+   "map": "Map",
+   "name": "Cluster name",
+   "nameHelp": "e.g. “Our ARK world”",
+   "nameRequired": "Please enter a name.",
+   "newMaps": "Add new maps",
+   "newMapsHelp": "Each new map becomes its own server with free ports.",
+   "noFree": "All your servers are already in a cluster – add new maps below.",
+   "pickMap": "Choose a map…",
+   "pickOne": "Choose at least one server or map.",
+   "progress": "Steps",
+   "rulesIntro": "What may players take with them to the other maps? You can change this any time.",
+   "s1": "Name",
+   "s2": "Maps",
+   "s3": "Travel rules",
+   "serverName": "Server name",
+   "summary": {
+    "one": "“{name}” will connect 1 server.",
+    "other": "“{name}” will connect {n} servers. Restart them afterwards so the cluster takes effect."
+   },
+   "title": "Create a cluster"
+  }
+ }
+}

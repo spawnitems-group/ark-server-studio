@@ -1,0 +1,128 @@
+{
+ "players": {
+  "act": {
+   "banName": "{name} bannen",
+   "kick": "Kicken",
+   "kickName": "{name} kicken",
+   "messageTo": "Nachricht an {name}",
+   "remove": "Entfernen",
+   "removeName": "{name} von der Whitelist entfernen",
+   "unban": "Entbannen",
+   "unbanName": "{name} entbannen",
+   "whitelist": "Whitelist",
+   "whitelistName": "{name} zur Whitelist hinzufügen"
+  },
+  "addId": {
+   "ban": "Bannen",
+   "invalid": "Das sieht nicht nach einer Spieler-ID aus. Sie hat 32 Zeichen (0–9, a–f) – kopier sie aus der Spielerliste oder dem Server-Log.",
+   "labelBan": "Spieler per ID bannen",
+   "labelWl": "Spieler per ID hinzufügen",
+   "placeholder": "Spieler-ID (32 Zeichen, z. B. 0002a91f…)",
+   "whitelist": "Hinzufügen"
+  },
+  "ban": {
+   "body": "{name} wird gekickt und kann erst wieder beitreten, wenn du den Bann aufhebst. Stamm, Dinos und Bauten bleiben in der Welt.",
+   "confirm": "Spieler bannen",
+   "reason": "Grund (optional, nur für dich)",
+   "reasonHint": "Hilft dir später, dich an den Grund zu erinnern.",
+   "reasonPh": "z. B. Griefing",
+   "title": "{name} bannen?"
+  },
+  "broadcast": {
+   "help": "Erscheint groß in der Bildschirmmitte aller Spieler.",
+   "label": "Nachricht",
+   "placeholder": "z. B. Neustart in 10 Minuten – sucht euch einen sicheren Platz",
+   "send": "An alle senden",
+   "title": "Nachricht an alle"
+  },
+  "chat": {
+   "empty": "Noch keine Chat-Nachrichten.",
+   "hint": "Alle auf dem Server sehen das als Chat-Nachricht von [Server].",
+   "joined": "{name} ist dem Server beigetreten",
+   "left": "{name} hat den Server verlassen",
+   "live": "Live",
+   "loadError": "Der Chat konnte nicht geladen werden.",
+   "offline": "Der Chat funktioniert, solange der Server läuft",
+   "paused": "Offline",
+   "placeholder": "Nachricht als [Server]…",
+   "send": "Nachricht senden",
+   "serverTo": "[Server → {name}]",
+   "title": "Chat im Spiel"
+  },
+  "col": {
+   "actions": "Aktionen",
+   "lastSeen": "Zuletzt gesehen",
+   "level": "Level",
+   "onlineFor": "Online seit",
+   "platform": "Plattform",
+   "player": "Spieler",
+   "playtime": "Spielzeit",
+   "since": "Hinzugefügt",
+   "tribe": "Stamm"
+  },
+  "copyId": "Spieler-ID kopieren",
+  "copyIdOf": "Spieler-ID von {name} kopieren",
+  "empty": {
+   "bannedText": "Gebannte Spieler können erst wieder beitreten, wenn du sie entbannst.",
+   "bannedTitle": "Niemand ist gebannt",
+   "clear": "Filter löschen",
+   "filterText": "Versuch einen kürzeren Teil des Namens oder der ID.",
+   "filterTitle": "Kein Spieler passt",
+   "offlineText": "Starte den Server, um zu sehen, wer online ist.",
+   "offlineTitle": "Keine Live-Spielerliste",
+   "onlineText": "Teile deine Einladung aus der Übersicht – deine Freunde erscheinen dann hier.",
+   "onlineTitle": "Gerade ist niemand online",
+   "recentText": "Hier steht jeder, der deinem Server beitritt.",
+   "recentTitle": "Noch keine Spieler",
+   "whitelistText": "Füge die Spieler-IDs aller hinzu, die beitreten dürfen.",
+   "whitelistTitle": "Die Whitelist ist leer"
+  },
+  "filter": "Nach Name, Stamm oder ID filtern",
+  "fromFile": "aus Server-Datei",
+  "idCopied": "Spieler-ID kopiert",
+  "kick": {
+   "body": "Der Spieler wird sofort getrennt, kann aber wieder beitreten. Charakter, Dinos und Items bleiben, wie sie sind.",
+   "confirm": "Spieler kicken",
+   "title": "{name} kicken?"
+  },
+  "lead": "Sieh, wer online ist, schreib mit deinen Spielern und halte deinen Server sauber.",
+  "messageAll": "Nachricht an alle",
+  "msg": {
+   "empty": "Bitte gib eine Nachricht ein.",
+   "label": "Private Nachricht",
+   "placeholder": "Nur dieser Spieler sieht sie",
+   "send": "Senden",
+   "title": "Nachricht an {name}"
+  },
+  "onlineNow": "Gerade online",
+  "pending": "Gilt ab nächstem Start",
+  "queuedText": "Gespeichert – wird beim nächsten Serverstart übernommen.",
+  "state": {
+   "offlineText": "Du kannst trotzdem frühere Spieler ansehen und Banns sowie die Whitelist pflegen – Änderungen gelten ab dem nächsten Start.",
+   "offlineTitle": "Der Server läuft nicht",
+   "startingText": "Der Server startet noch. Online-Spieler und Chat erscheinen, sobald er fertig geladen hat (meist 2–4 Min.).",
+   "startingTitle": "Spielerliste gleich verfügbar"
+  },
+  "tab": {
+   "banned": "Gebannt",
+   "online": "Online",
+   "recent": "Alle Spieler",
+   "whitelist": "Whitelist"
+  },
+  "title": "Spieler",
+  "toast": {
+   "banned": "{name} ist gebannt",
+   "broadcastSent": "Nachricht an alle gesendet",
+   "kicked": "{name} wurde gekickt",
+   "messageSent": "Nachricht an {name} gesendet",
+   "unbanned": "{name} kann wieder beitreten",
+   "unwhitelisted": "{name} wurde von der Whitelist entfernt",
+   "whitelisted": "{name} steht auf der Whitelist"
+  },
+  "unknownName": "Unbekannter Spieler",
+  "whitelist": {
+   "hint": "Die Whitelist wirkt nur, wenn in den Einstellungen „Nur Spieler auf der Whitelist dürfen beitreten“ an ist.",
+   "openSettings": "Einstellung öffnen"
+  }
+ }
+}

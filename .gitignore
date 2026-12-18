@@ -1,0 +1,43 @@
+# --- build output / release -------------------------------------------------
+/build/
+/dist/
+/release/
+/Portable_Release/
+/.venv-build/
+/out/
+*.spec.bak
+
+# --- user data (never commit) -----------------------------------------------
+/userdata/
+/.simdata/
+portable.txt
+
+# --- python / tools caches --------------------------------------------------
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.log
+
+# --- internal notes, AI-assistant context, keys (privacy guard) ---------------
+CONTRACT_CHANGES.md
+FRONTEND_ISSUES.md
+i18n_keys_*.txt
+*_llm_kontextdatei*
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.cursorrules
+.vscode/
+.idea/
+*.local.*
+.env
+*Token*.txt
+*token*.txt
+keys.dat
+
+# --- OS junk -------------------------------------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store

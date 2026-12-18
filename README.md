@@ -1,0 +1,343 @@
+# SpawnItems ARK Server Studio
+
+Official repository created and maintained by **Patrik Mozejko (SpawnItems)** · [spawnitems-group.gitlab.io](https://spawnitems-group.gitlab.io) · [GitLab](https://gitlab.com/spawnitems-group/arkserver-studio) · [GitHub](https://github.com/spawnitems-group/ark-server-studio) · [MIT License](LICENSE)
+
+☕ **Ko-fi:** https://ko-fi.com/spawnitems (Das Tool ist und bleibt kostenlos und Open Source. Wenn es dir hilft, freue ich mich über einen Kaffee.)
+
+**Kostenloses Studio für eigene Server von ARK: Survival Ascended (ASA) unter Windows** (Version 2, Nachfolger des SpawnItems Ark Server Managers).
+Installieren, starten, einstellen, sichern und automatisieren, ohne INI-Dateien anzufassen und ohne Python-Installation.
+
+> *English version below → [English](#english)*
+
+---
+
+## Inhalt
+
+- [Schnellstart in 3 Schritten](#schnellstart-in-3-schritten)
+- [Freunde einladen (PC und Konsole)](#freunde-einladen-pc-und-konsole)
+- [Funktionen im Überblick](#funktionen-im-überblick)
+- [Mehrere Server und Cluster](#mehrere-server-und-cluster)
+- [Backups](#backups)
+- [Automatisierung](#automatisierung)
+- [Discord-Benachrichtigungen](#discord-benachrichtigungen)
+- [Doktor und Problemlösung](#doktor-und-problemlösung)
+- [FAQ](#faq)
+- [Wo liegen meine Daten?](#wo-liegen-meine-daten)
+- [Sicherheit](#sicherheit)
+- [Selbst bauen (für Entwickler)](#selbst-bauen-für-entwickler)
+- [Lizenz und Unterstützung](#lizenz-und-unterstützung)
+- [English](#english)
+
+---
+
+## Schnellstart in 3 Schritten
+
+**Voraussetzungen:** Windows 10 oder 11 (64-bit), etwa **16 GB RAM** frei pro Server, **ca. 20 GB** freier Speicher
+(Server ~15 GB plus Spielstände und Backups) und eine Internetverbindung. ARK selbst musst du auf diesem PC **nicht** besitzen.
+
+1. **Entpacken.** Lade `ARK-Server-Studio-v<Version>-windows.zip` von der [Releases-Seite](https://gitlab.com/spawnitems-group/arkserver-studio/-/releases) herunter. Rechtsklick auf die ZIP → *Eigenschaften* → unten bei
+   *Sicherheit* „**Zulassen**“ anhaken → *OK*. Dann die ZIP **komplett** entpacken, z. B. nach `C:\ARK_Server_Studio`
+   (der Ordner `_internal` gehört dazu, bitte nicht nur die EXE kopieren). Tipp: `CREATE_DESKTOP_SHORTCUT.bat` legt eine
+   Verknüpfung mit dem SpawnItems-Logo auf dem Desktop und im Startmenü an.
+2. **Starten.** Doppelklick auf **`ARK_Server_Studio.exe`**. Zeigt Windows „Der Computer wurde durch Windows geschützt“,
+   klicke auf *Weitere Informationen* → *Trotzdem ausführen*. Das kommt, weil das Programm nicht kostenpflichtig signiert ist.
+   Das Studio öffnet sich in einem eigenen Fenster und legt unten rechts ein Symbol im Infobereich an.
+3. **Assistent folgen.** Karte wählen → Servername, Passwort und Spielerzahl eingeben → **„Installieren & starten“**.
+   Das Studio lädt den Server über SteamCMD (~15 GB, Fortschritt mit Restzeit), schreibt alle Einstellungen und startet ihn.
+   Der erste Start dauert **3–5 Minuten**, bis die Welt erzeugt ist. Sobald die Statusanzeige **„Online“** zeigt, kannst du beitreten.
+
+Fertig. Am Ende zeigt dir der Assistent eine Karte **„So treten deine Freunde bei“** mit Kopier-Knopf.
+
+> **Ohne ARK ausprobieren:** `ARK_Server_Studio.exe --sim` (oder `start_sim.bat` im Quellcode) startet einen Simulationsmodus mit
+> nachgebildetem Server und SteamCMD. Der Simulator verwendet eigene Daten und überspringt die automatische v1-Migration.
+> Verwende nur Testordner und Testdaten. Netzwerkabfragen und manuell gewählte Pfade können echte Systeme betreffen.
+> Für ein eigenes Simulationsverzeichnis nutze `--data-dir`. Die Variable `ARKMANAGER_DATA` gilt im Normalbetrieb.
+
+---
+
+## Freunde einladen (PC und Konsole)
+
+ASA listet eigene Server über Epic Online Services. Ein „IP hinzufügen“-Knopf wie früher in ARK: Survival Evolved
+**existiert in ASA nicht**.
+
+**PC-Spieler (Steam / Epic):**
+- Im Spiel *Beitreten* → **„Inoffiziell“** wählen, **„Spielerserver anzeigen“** aktivieren und nach dem **genauen Servernamen** suchen.
+- Bei Passwortschutz zusätzlich **Show Password Protected Servers** aktivieren. Gib das Spielpasswort im Spiel ein. Die Einladung enthält nur den Namen und die Suchschritte.
+
+**Konsolen-Spieler (PlayStation 5 / Xbox):**
+- Unter *Inoffiziell* nach dem **genauen Servernamen** suchen. Direkt per IP beitreten geht auf Konsolen nicht.
+- Damit Konsolen den Server sehen, muss bei **Plattformen „Alle“** eingestellt sein (Standard).
+- **Mods:** Konsolen können nur beitreten, wenn alle Mods für Konsolen freigegeben sind. Das Studio zeigt das pro Mod an, soweit
+  CurseForge die Information liefert.
+- Bezahlkarten (Astraeos, Lost Colony, Dragontopia) müssen alle Spieler besitzen. Das Studio markiert sie als DLC.
+
+**Damit Freunde von außen reinkommen**, muss im Router der **UDP-Spielport** (Standard `7777`, beim zweiten Server `7779` …)
+an deinen PC weitergeleitet sein. Mehr dazu in der [FAQ](#port-weiterleitung).
+
+---
+
+## Funktionen im Überblick
+
+Alles kostenlos, ohne Pro-Version. Die Oberfläche ist auf Deutsch und Englisch und hat ein helles und ein dunkles Design.
+
+**Einrichten und Betrieb**
+- **Einrichtungs-Assistent** in höchstens 3 Schritten, Installation und Update über SteamCMD mit **echtem Fortschritt und Restzeit**.
+- **Dashboard** mit einer Karte pro Server: großer Status (*Installiert → Startet → Lädt Karte → Online → Stoppt*),
+  Spieler, CPU/RAM mit Verlauf, nächste geplante Aktion, Update-Hinweis und Beitritts-Info zum Kopieren.
+- **Sicheres Stoppen:** Countdown im Spiel → `SaveWorld` → `DoExit` → Warten → erst im Notfall wird **genau dieser Prozess** beendet.
+  Andere ARK-Server auf dem PC bleiben unberührt.
+- Minimiere Studio, damit der Server weiterläuft. Beim Beenden speichert Studio die Welt und stoppt die verwalteten Server.
+- **Update-Erkennung** (installierte Build-Nummer gegen die aktuelle bei Steam) und **Reparieren/Validieren** auf Knopfdruck.
+- **Patch-Day-Autopilot:** neues Update erkannt → Countdown → Speichern → Backup → Server-Update → Mod-Update → Start →
+  Prüfung, ob der Server wieder online ist → Meldung. Bei einem Steam-Fehler wird ein Neustart mit den vorhandenen Dateien versucht. Ein automatisches Downgrade gibt es nicht.
+
+**Einstellungen ohne INI-Wissen**
+- **Über 400 Einstellungen** aus `GameUserSettings.ini` und `Game.ini`, durchsuchbar, nach Themen gruppiert,
+  jeweils mit Erklärung, Datei/Abschnitt und Hinweis, ob ein Neustart nötig ist.
+- **Wirkung in echten Zahlen** statt nur Multiplikatoren, z. B. „Rex ist in 2 h 13 min ausgewachsen“, „Kuscheln alle 12 min“,
+  „Max. Wild-Level 150“, inklusive Prüfung, ob Prägen bei allen Arten überhaupt möglich ist.
+- **Schadenszahlen anzeigen 💥** mit einem Klick: direkt in den Grundeinstellungen, als Schnellschalter auf dem Dashboard
+  und über die Befehlspalette (`Strg+K`, z. B. „Schaden“).
+- **Voreinstellungen:** Offiziell, Gemütlich 3x, Geboostet 10x, Schnellzucht, Solo/Kleine Gruppe, Hardcore und SpawnItems Klassisch (v1).
+- **Änderungen vor dem Speichern sehen** (Vorher/Nachher), **Rückgängig** (Verlauf der letzten 20 Stände) und markierte geänderte Werte.
+- **Verlustfreier INI-Editor** für Profis: unbekannte Einträge, Kommentare, Reihenfolge und Kodierung (auch UTF-16) bleiben erhalten.
+  Werte landen immer im richtigen Abschnitt. Geschrieben wird nur, wenn der Server gestoppt ist, sonst beim nächsten Start.
+
+**Spieler, Mods und Konsole**
+- **Spielerliste** mit Kicken, Bannen/Entbannen, Whitelist (EOS-IDs) und Nachricht. Dazu ein **Chat-Verlauf** und ein Protokoll, wer wann gekommen und gegangen ist.
+- **Mod-Verwaltung:** CurseForge-ID **oder Link** einfügen, dann erscheinen Name, Bild und „aktualisiert vor …“. Mods lassen sich
+  aktivieren und deaktivieren, sortieren und passiv laden. Doppelte Einträge werden erkannt, und **Mod-Updates** lösen auf Wunsch einen Neustart mit Countdown aus.
+- **RCON-Konsole** mit Befehlsvorschlägen (DE/EN), Verlauf und Schnellknöpfen. Ist RCON nicht erreichbar, siehst du weiter das Server-Log.
+- **Logs** mit Live-Ansicht und **„Erklären“**: Absturzberichte und Log-Zeilen werden analysiert und in Klartext mit einem Lösungsvorschlag erklärt.
+
+**Komfort**
+- Symbol im Infobereich, **Start mit Windows** (optional, minimiert), Windows-Benachrichtigungen.
+- **Befehlspalette** mit `Strg+K`, voll per Tastatur bedienbar und barrierearm (Kontraste, Screenreader-Beschriftungen, reduzierte Animationen).
+- **Import aus v1:** Eine vorhandene `data\config.json` der alten Version wird beim ersten Start übernommen. Dazu Export und Import der gesamten Konfiguration.
+- Prozess-Priorität und CPU-Kerne pro Server einstellbar, eigene Startparameter für Profis.
+
+---
+
+## Mehrere Server und Cluster
+
+- **Beliebig viele Server** auf einem PC. Ports werden automatisch vergeben (Spielport in 2er-Schritten 7777, 7779, …;
+  RCON ab 27020) und auf Konflikte geprüft. Ein Server lässt sich mit einem Klick **klonen**.
+- **Installationen teilen:** Mehrere Karten können sich eine Server-Installation teilen. Das spart pro Karte 11–15 GB und es gibt nur ein Update für alle.
+  Wer pro Server andere Raten will, legt eine **eigene Installation** an.
+- **Cluster** (Reisen zwischen Karten mit Charakter, Items und Dinos): Cluster anlegen, Server hinzufügen, fertig. Das Studio setzt
+  `-clusterid`, das gemeinsame Cluster-Verzeichnis und die Transfer-Regeln einheitlich für alle Mitglieder.
+  Er warnt, wenn Mods oder Plattformen zwischen den Karten nicht zusammenpassen.
+- **„Alle starten / stoppen / neu starten / aktualisieren“**: Die Server starten nacheinander mit Pause dazwischen, damit der PC nicht überlastet wird.
+
+**RAM-Faustregel:** 12–16 GB pro Server mit normaler Karte, **20–24 GB** für Astraeos, Lost Colony, Dragontopia und große Mod-Karten.
+
+---
+
+## Backups
+
+- **Automatisch** (Standard: stündlich), **vor jedem Update**, **beim Stoppen** und jederzeit per Knopf.
+- Vor dem Sichern wird `SaveWorld` ausgelöst und abgewartet. Jede Sicherung wird mit Prüfsummen und einem Datenbank-Check verifiziert.
+- Gesichert werden Spielstände (Welt, Spieler, Stämme), die Server-INIs, bei Clustern die Cluster-Daten und die Studio-Konfiguration.
+  Mods werden nicht gesichert, weil sie neu heruntergeladen werden.
+- **Aufbewahrung:** die letzten 24 Sicherungen, dazu eine pro Tag (7 Tage) und eine pro Woche (4 Wochen). Manuelle Sicherungen und
+  Sicherungen vor Updates oder Wiederherstellungen werden nie automatisch gelöscht.
+- **Wiederherstellen mit Sicherheitsnetz:** Vor jeder Wiederherstellung wird der aktuelle Stand gesichert. Bei Fehlern wird alles zurückgerollt.
+- Speicherort pro Server frei wählbar, z. B. eine zweite Festplatte. Hinweis: Backups enthalten Passwörter, also bitte nicht öffentlich teilen.
+
+---
+
+## Automatisierung
+
+- **Zeitpläne** nach Uhrzeit und Wochentag (z. B. „täglich 05:00 Neustart“) für Neustart, Stopp, Start, Backup, Update,
+  RCON-Befehl oder Rundnachricht. Neustarts kündigt ein **Countdown im Spiel** an (Deutsch, Englisch oder beides).
+- **Auto-Update** für Server und Mods mit Countdown und, je nach Einstellung, nur wenn niemand online ist.
+- **Absturz-Wächter:** erkennt Abstürze und Hänger (RCON und Log zusammen geprüft) und startet mit wachsender Wartezeit neu.
+  Nach 3 Abstürzen in 30 Minuten hört er auf, damit kein Endlos-Neustart entsteht, und meldet sich.
+- **Neustart, wenn leer**, und optional **Start mit Windows** samt automatischem Serverstart.
+
+---
+
+## Discord-Benachrichtigungen
+
+Unter *Benachrichtigungen* einen **Discord-Webhook** einfügen (Discord: Servereinstellungen → Integrationen → Webhooks → Neuer Webhook →
+URL kopieren). Wähle, worüber informiert wird: Start, Stopp, Absturz, Update, fehlgeschlagenes Backup, Neustart-Countdown,
+Spieler kommt/geht. Mehrere Webhooks und eine Auswahl pro Server sind möglich. Mit **„Test senden“** prüfst du die Verbindung sofort.
+
+---
+
+## Doktor und Problemlösung
+
+Der **Doktor** (Seite *Netzwerk & Doktor*) prüft mit einem Klick die häufigsten Gründe für „Meine Freunde finden den Server nicht“
+und Startprobleme. Jeder Punkt wird in Klartext erklärt und hat, wo möglich, einen **Reparieren-Knopf**. Geprüft wird unter anderem:
+
+- Ist der Server auf dem **neuesten Stand**? Veraltete Server tauchen in der Liste nicht auf.
+- Sind die **Ports frei**? Gibt es eine **Firewall-Regel**? Sie lässt sich mit einer einzigen Administrator-Abfrage anlegen.
+- Öffentliche IP oder **CGNAT** (dann hilft keine Port-Weiterleitung)? Taucht der Server in der **Serverliste** auf?
+- Genug **RAM und Speicherplatz**, fehlende Laufzeitbibliotheken und typische Absturzursachen.
+
+Nach einem Absturz zeigt die Seite **Logs → „Erklären“** die wahrscheinliche Ursache (z. B. ein bestimmter Mod oder zu wenig Speicher),
+dazu einen Lösungsvorschlag wie „Mod X deaktivieren und neu starten“.
+
+---
+
+## FAQ
+
+### Mein Server taucht nicht in der Liste auf
+1. Warte nach dem Start bis zum Status **„Online“**. Das dauert 3–5 Minuten, beim ersten Start mit Mods auch länger.
+2. In der Liste **„Inoffiziell“** wählen und **„Spielerserver anzeigen“** aktivieren. Nach dem **genauen** Namen suchen.
+3. Server und Spiel müssen **dieselbe Version** haben. Nach ARK-Patches den Server aktualisieren (Auto-Update hilft).
+4. **Doktor** ausführen, der prüft Ports, Firewall, Version und Listung.
+5. Bei Server-Passwort: In der Liste das Schloss-Filter beachten.
+
+### Port-Weiterleitung
+- Nötig ist **nur UDP** auf dem **Spielport** (Standard `7777`, zweiter Server `7779` …) zur **LAN-IP deines PCs**
+  (steht auf der Seite *Netzwerk*). Die Einstellung heißt im Router meist „Portfreigabe“ (FRITZ!Box: *Internet → Freigaben*).
+- **Nicht** nötig: 27015 (Query-Port, von ASA nicht genutzt), 7778 und der RCON-Port. **RCON nie freigeben.**
+- Der ARK-Server richtet Ports **nicht** selbst per UPnP ein.
+- Zeigt der Doktor **CGNAT/DS-Lite** an, kommt von außen niemand direkt herein. Dann beim Anbieter eine öffentliche IPv4 anfragen oder einen gemieteten Server bzw. Tunnel nutzen.
+- Freunde im selben Netzwerk treten über die **LAN-IP** bei.
+
+### Mods
+- ASA-Mods kommen ausschließlich von **CurseForge**. Die ID ist die *Project ID* auf der Mod-Seite. Du kannst auch einfach den Link einfügen.
+- Der Server **lädt Mods bei jedem Start selbst herunter und aktualisiert sie**. Die Spieler laden sie beim Beitreten.
+- Mod-Karten (z. B. Club ARK, Svartalfheim) brauchen ihre Mod-ID. Das Studio trägt sie bei bekannten Karten automatisch ein.
+- In einem Cluster sollten alle Karten dieselben Mods haben. Nur „passiv“ geladene Mods sind die Ausnahme.
+
+### Wie viel RAM brauche ich?
+Pro Server **12–16 GB** (The Island, Scorched Earth, The Center …), **20–24 GB** für Astraeos, Lost Colony, Dragontopia
+und große Mod-Karten. Dazu kommt Windows selbst. Mit 32 GB läuft ein Server bequem, für einen Cluster mit 3 Karten sind 64 GB sinnvoll.
+Das Studio warnt, wenn der freie Speicher knapp wird. Wichtig ist außerdem ein schneller Prozessor mit hoher Einzelkern-Leistung.
+
+### Laufen meine Server weiter, wenn ich das Studio schließe?
+Minimiere das Fenster, wenn die Server weiterlaufen sollen. Schließen und Beenden speichern die Welten und stoppen die verwalteten Server.
+Beim nächsten Start findet das Studio sie wieder. Zum Stoppen eines Servers nutze den Stopp-Knopf, so wird vorher gespeichert.
+
+### Windows Defender oder SmartScreen meldet das Programm
+Das Programm ist nicht kostenpflichtig signiert, deshalb warnt SmartScreen bei neuen Versionen. *Weitere Informationen → Trotzdem ausführen*.
+Den Quellcode kannst du einsehen und selbst bauen (siehe unten).
+
+---
+
+## Wo liegen meine Daten?
+
+| Was | Ort |
+|---|---|
+| Konfiguration, Protokolle, Zustand, Absturzberichte | `%LOCALAPPDATA%\SpawnItemsArkServerStudio\` (im Explorer-Adressfeld eingeben) |
+| Backups (Standard) | `%LOCALAPPDATA%\SpawnItemsArkServerStudio\backups\<Server>\`, pro Server änderbar |
+| Programm-Protokoll | `%LOCALAPPDATA%\SpawnItemsArkServerStudio\logs\manager.log` |
+| ARK-Serverdateien (~15 GB je Installation) | der Ordner, den du im Assistenten wählst, z. B. `D:\ArkServer` |
+
+- `config.json` wird bei jedem Speichern sicher geschrieben und es gibt eine Kopie `config.json.bak`. Eine beschädigte Datei wird
+  **nie** stillschweigend durch Standardwerte ersetzt.
+- **Portabler Modus (USB-Stick oder eigener Ordner):** Lege eine leere Datei **`portable.txt`** neben `ARK_Server_Studio.exe`.
+  Dann liegen alle Daten in `data\` neben der EXE.
+- Tipp: Kurze Pfade ohne Umlaute für die Server-Installation verwenden (z. B. `D:\ArkServer`), da ARK-Pfade sehr tief werden.
+
+---
+
+## Sicherheit
+
+- Die Oberfläche ist **nur auf diesem PC** erreichbar (`127.0.0.1`), nicht aus dem Netzwerk oder Internet.
+- Jeder Programmstart erzeugt ein **zufälliges Zugangs-Token**. Zusätzlich werden Host, Herkunft (Origin) und Inhaltstyp jeder Anfrage geprüft.
+  Fremde Webseiten können das Studio also nicht fernsteuern.
+- Das Studio läuft **ohne Administratorrechte**. Nur für einzelne Aktionen wie das Anlegen der Firewall-Regel fragt Windows einmal nach.
+- Passwörter und Webhook-Adressen werden nicht in Statusmeldungen übertragen. Der RCON-Port wird nie freigegeben.
+- Optionaler Zugriff aus dem Heimnetz (z. B. vom Handy) mit PIN ist vorbereitet und standardmäßig **aus**.
+- Keine Telemetrie. Ins Internet geht das Studio nur für SteamCMD, die Steam-Versionsprüfung, Mod-Infos (CurseForge),
+  die öffentliche IP und die Serverlisten-Prüfung sowie für Discord, falls eingerichtet.
+
+---
+
+## Selbst bauen (für Entwickler)
+
+Laufzeit: **nur Python-Standardbibliothek**. Für den Build werden PyInstaller und Pillow verwendet. Beide sind fest gepinnt und mit Prüfsumme hinterlegt.
+
+```bat
+:: 1. Python 3.14 (64-bit) installieren, inkl. "py launcher"
+:: 2. Im Projektordner:
+pkg\build.bat
+```
+
+`build.bat` sucht Python 3.14/3.13/3.12 und legt eine eigene Build-Umgebung `.venv-build` an. Danach installiert es die gepinnten Pakete,
+**führt alle Tests aus** (bei Fehlern wird nicht gebaut), baut `dist\ARK_Server_Studio\ARK_Server_Studio.exe`, prüft sie mit `--selftest` und erstellt
+`release\ARK-Server-Studio-v<Version>-windows.zip` samt `release\SHA256SUMS.txt`. Optionen: `clean`, `console` (Debug-EXE), `skiptests`, `nopause`.
+
+| Befehl | Zweck |
+|---|---|
+| `start_dev.bat` | aus dem Quellcode starten (`py -m app`), Daten in `userdata\` |
+| `start_sim.bat` | Simulationsmodus ohne ARK/SteamCMD, Daten in `.simdata\` |
+| `python tests\run_all.py` | alle Tests (`-v` ausführlich, `-k name` filtern) |
+| `ARK_Server_Studio.exe --debug` | mit Konsolenfenster und ausführlichem Protokoll |
+
+Startoptionen: `--debug`, `--minimized`, `--sim`, `--port N`, `--data-dir PFAD`, `--selftest`.
+GitLab CI (`.gitlab-ci.yml`) prüft jeden Push (ruff, Tests auf Python 3.12–3.14, Simulations-Selbsttest) und baut die EXE auf einem Windows-Runner (bei Tags `v*` automatisch).
+**Veröffentlichen:** `Release_OneClick.bat` erledigt Tests, Build, Quellcode-Upload ohne Force-Push (`Publish_GitLab.bat`), VirusTotal-Scan,
+GitLab-Release und GitHub-Spiegel, genau wie bei den anderen SpawnItems-Tools. Die Schlüssel liegen verschlüsselt in `%APPDATA%\SpawnItems\Release\keys.dat`.
+Die Release-Notes stehen in `docs/release_notes/`.
+Name, EXE-Name und Version stehen zentral in `app/__init__.py`.
+
+---
+
+## Lizenz und Unterstützung
+
+© 2026 Patrik Mozejko (SpawnItems) · [GitHub](https://github.com/spawnitems-group/ark-server-studio) · [MIT License](LICENSE). Du darfst das Tool frei nutzen, ändern und weitergeben.
+
+- Website: https://spawnitems-group.gitlab.io · GitLab: https://gitlab.com/spawnitems-group/arkserver-studio
+- ☕ Spendier einen Kaffee: https://ko-fi.com/spawnitems
+
+*Dieses Tool steht in keiner Verbindung zu Studio Wildcard oder Snail Games.
+ARK: Survival Ascended ist eine Marke der jeweiligen Inhaber.*
+
+---
+
+<a id="english"></a>
+## English
+
+**SpawnItems ARK Server Studio** (v2, successor of the SpawnItems Ark Server Manager) is a free Windows manager for ARK: Survival Ascended dedicated servers. It is a single
+folder with an `.exe`, needs no Python, and has a German/English UI.
+
+### Quick start
+1. Download `ARK-Server-Studio-v<version>-windows.zip` from the [releases page](https://gitlab.com/spawnitems-group/arkserver-studio/-/releases). Right-click it → *Properties* → tick **Unblock**, then extract the **whole** zip
+   (keep the `_internal` folder next to the exe).
+2. Run **`ARK_Server_Studio.exe`**. If SmartScreen appears, click *More info → Run anyway*, because the exe is unsigned.
+3. Follow the wizard: map → name/password/slots → **Install & start**. The ~15 GB download shows progress and ETA. The first boot takes 3–5 min.
+
+Try it without ARK: `ARK_Server_Studio.exe --sim` (simulated SteamCMD and server).
+
+### Joining
+- **PC** — Join ARK → Unofficial → Show Player Servers. For protected servers, enable **Show Password Protected Servers** and enter the password in game.
+  ASA has no "Add IP" button.
+- **PS5/Xbox:** search the exact name under *Unofficial*. Platforms must be "All", and every mod must be console-approved.
+- From outside your home network, forward **UDP game port only** (7777, then 7779, …) to your PC. Do not forward 27015/7778/RCON.
+  The server does not use UPnP. CGNAT/DS-Lite connections cannot be forwarded.
+
+### Features
+Guided setup with SteamCMD progress, a dashboard with live status and phases, a safe stop (countdown → SaveWorld → DoExit →
+kill only that PID), and graceful server shutdown when the app closes. Also included:
+- **Updates:** update detection (build ID vs. Steam), validate/repair, and a **patch-day autopilot** with restart attempts after Steam failures. It does not downgrade game files.
+- **Settings:** 400+ searchable settings with plain-language help, real-unit effect previews (maturation times, imprint feasibility),
+  presets, diff before save, undo, and a lossless raw INI editor. The **damage numbers** toggle is one click away
+  (Basics, dashboard quick toggle, Ctrl+K).
+- **Players and console:** player list with kick/ban/whitelist, chat log, an RCON console with suggestions, and logs with an
+  "Explain" crash analyzer.
+- **Mods:** add by CurseForge ID or URL, with metadata and update detection.
+- **Servers and clusters:** multiple servers with automatic ports, shared installs and a **cluster** wizard with consistency checks.
+- **Backups:** verified backups (scheduled, before updates, on stop), GFS retention, and a safe restore.
+- **Automation:** time-of-day schedules with in-game countdown (DE/EN), auto-update, crash/hang watchdog with crash-loop guard,
+  and restart-when-empty.
+- **Notifications and Doctor:** Discord webhooks, and a **Doctor** with one-click fixes for "friends can't find my server".
+- **App:** tray icon, start with Windows, command palette (Ctrl+K), dark/light theme, accessibility, and v1 config import.
+
+### Data, security, building
+- Data goes to `%LOCALAPPDATA%\SpawnItemsArkServerStudio` (config, logs, backups). Put an empty `portable.txt` next to the exe to keep everything in `.\data`.
+- The UI listens on **127.0.0.1 only**, with a random per-start token and Host/Origin checks. The app never runs as admin; it elevates
+  single actions (firewall rule) only. No telemetry.
+- RAM: plan 12–16 GB per vanilla-map server and 20–24 GB for Astraeos, Lost Colony, Dragontopia or big mod maps.
+- To build, run `pkg\build.bat` (Python 3.12–3.14 x64). It runs the tests, builds with PyInstaller, runs the `--selftest`, and writes
+  `release\ARK-Server-Studio-v<version>-windows.zip` (+ `SHA256SUMS.txt`). Releases: `Release_OneClick.bat` (GitLab + GitHub mirror). To run from source, use `start_dev.bat` / `start_sim.bat`. Tests: `python tests/run_all.py`.
+
+### License and support
+© 2026 Patrik Mozejko (SpawnItems) · [GitHub](https://github.com/spawnitems-group/ark-server-studio) · [MIT License](LICENSE).
+☕ Buy me a coffee: https://ko-fi.com/spawnitems. The tool is and stays free and open source.
+
+*Not affiliated with Studio Wildcard or Snail Games.*

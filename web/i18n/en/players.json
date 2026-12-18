@@ -1,0 +1,128 @@
+{
+ "players": {
+  "act": {
+   "banName": "Ban {name}",
+   "kick": "Kick",
+   "kickName": "Kick {name}",
+   "messageTo": "Message {name}",
+   "remove": "Remove",
+   "removeName": "Remove {name} from the whitelist",
+   "unban": "Unban",
+   "unbanName": "Unban {name}",
+   "whitelist": "Whitelist",
+   "whitelistName": "Add {name} to the whitelist"
+  },
+  "addId": {
+   "ban": "Ban",
+   "invalid": "That doesn’t look like a player ID. It has 32 characters (0–9, a–f) – copy it from the player list or the server log.",
+   "labelBan": "Ban a player by ID",
+   "labelWl": "Add a player by ID",
+   "placeholder": "Player ID (32 characters, e.g. 0002a91f…)",
+   "whitelist": "Add"
+  },
+  "ban": {
+   "body": "{name} is kicked and can’t join again until you unban them. Their tribe, dinos and buildings stay in the world.",
+   "confirm": "Ban player",
+   "reason": "Reason (optional, only for you)",
+   "reasonHint": "Helps you remember later why you banned them.",
+   "reasonPh": "e.g. griefing",
+   "title": "Ban {name}?"
+  },
+  "broadcast": {
+   "help": "Shown big in the middle of every player’s screen.",
+   "label": "Message",
+   "placeholder": "e.g. Restart in 10 minutes – please find a safe spot",
+   "send": "Send to everyone",
+   "title": "Message everyone"
+  },
+  "chat": {
+   "empty": "No chat messages yet.",
+   "hint": "Everyone on the server sees this as a chat message from [Server].",
+   "joined": "{name} joined the server",
+   "left": "{name} left the server",
+   "live": "Live",
+   "loadError": "The chat couldn’t be loaded.",
+   "offline": "Chat works while the server is running",
+   "paused": "Offline",
+   "placeholder": "Message as [Server]…",
+   "send": "Send message",
+   "serverTo": "[Server → {name}]",
+   "title": "In-game chat"
+  },
+  "col": {
+   "actions": "Actions",
+   "lastSeen": "Last seen",
+   "level": "Level",
+   "onlineFor": "Online for",
+   "platform": "Platform",
+   "player": "Player",
+   "playtime": "Play time",
+   "since": "Added",
+   "tribe": "Tribe"
+  },
+  "copyId": "Copy player ID",
+  "copyIdOf": "Copy player ID of {name}",
+  "empty": {
+   "bannedText": "Banned players can’t join until you unban them.",
+   "bannedTitle": "Nobody is banned",
+   "clear": "Clear filter",
+   "filterText": "Try a shorter part of the name or the ID.",
+   "filterTitle": "No player matches",
+   "offlineText": "Start the server to see who is online.",
+   "offlineTitle": "No live player list",
+   "onlineText": "Share your invite from the overview and your friends will show up here.",
+   "onlineTitle": "Nobody is online right now",
+   "recentText": "Everyone who joins your server is listed here.",
+   "recentTitle": "No players yet",
+   "whitelistText": "Add the player IDs of everyone who may join.",
+   "whitelistTitle": "The whitelist is empty"
+  },
+  "filter": "Filter by name, tribe or ID",
+  "fromFile": "from server file",
+  "idCopied": "Player ID copied",
+  "kick": {
+   "body": "The player is disconnected right away but can join again. Their character, dinos and items stay as they are.",
+   "confirm": "Kick player",
+   "title": "Kick {name}?"
+  },
+  "lead": "See who is online, talk to them and keep your server safe.",
+  "messageAll": "Message everyone",
+  "msg": {
+   "empty": "Please enter a message.",
+   "label": "Private message",
+   "placeholder": "Only this player sees it",
+   "send": "Send",
+   "title": "Message to {name}"
+  },
+  "onlineNow": "Online now",
+  "pending": "Applies at next start",
+  "queuedText": "Saved – it is applied when the server starts.",
+  "state": {
+   "offlineText": "You can still look at recent players and manage bans and the whitelist – changes are applied at the next start.",
+   "offlineTitle": "The server is not running",
+   "startingText": "The server is still starting. Online players and chat appear as soon as it has finished loading (usually 2–4 min).",
+   "startingTitle": "Player list available in a moment"
+  },
+  "tab": {
+   "banned": "Banned",
+   "online": "Online",
+   "recent": "All players",
+   "whitelist": "Whitelist"
+  },
+  "title": "Players",
+  "toast": {
+   "banned": "{name} is banned",
+   "broadcastSent": "Message sent to everyone",
+   "kicked": "{name} was kicked",
+   "messageSent": "Message sent to {name}",
+   "unbanned": "{name} can join again",
+   "unwhitelisted": "{name} was removed from the whitelist",
+   "whitelisted": "{name} is on the whitelist"
+  },
+  "unknownName": "Unknown player",
+  "whitelist": {
+   "hint": "The whitelist only takes effect when “Only whitelisted players may join” is on in Settings.",
+   "openSettings": "Open setting"
+  }
+ }
+}

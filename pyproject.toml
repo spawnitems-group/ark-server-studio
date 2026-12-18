@@ -1,0 +1,20 @@
+# SpawnItems ARK Server Studio - tool configuration only (the app has no runtime dependencies;
+# it is built with pkg/build.bat, not installed with pip).
+[project]
+name = "ark-server-studio"
+dynamic = ["version"]            # single source: app/__init__.py __version__
+description = "SpawnItems ARK Server Studio - free local manager for ARK: Survival Ascended dedicated servers"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Patrik Mozejko (SpawnItems)" }]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 130
+extend-exclude = ["dist", "build", "release", "Portable_Release", ".venv-build", "userdata", ".simdata"]
+
+[tool.ruff.lint]
+# Pragmatic gate (same idea as the other SpawnItems tools): syntax errors, undefined names, misplaced
+# __future__/return/yield, unused variables. F401 (unused imports) is NOT enabled yet - turn it on after
+# "ruff check --select F401 --fix ." was run once over the code base.
+select = ["E9", "F63", "F7", "F82", "F841"]

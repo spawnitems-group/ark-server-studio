@@ -1,0 +1,982 @@
+{
+ "version": 2,
+ "generated": "2026-12-15",
+ "apply_semantics": {
+  "base=defaults": "Reset every catalog setting to its default, then apply values (full preset).",
+  "base=null": "Overlay: apply only the listed values, keep everything else."
+ },
+ "value_format": "values[key] = {value, file, section}; write floats without exponent notation (e.g. 0.001 not 1e-03).",
+ "breeding_model": "interval = 28800 s x BabyCuddleIntervalMultiplier; maturation = TMT / BabyMatureSpeedMultiplier; V = IAM/(N-0.25) (ark.wiki.gg Imprinting). A species is not imprintable when it matures before the first cuddle request. Cuddle counts are approximate (+-1, game rounding). TMT from ark.wiki.gg breeding tables.",
+ "presets": [
+  {
+   "id": "official",
+   "label_en": "Official (ASA)",
+   "label_de": "Offiziell (ASA)",
+   "desc_en": "Official baseline: all multipliers 1.0, difficulty 5 (wild level 150), official tame caps.",
+   "desc_de": "Offizielle Grundwerte: alle Multiplikatoren 1,0, Schwierigkeit 5 (Wild-Level 150), offizielle Zähmlimits.",
+   "base": "defaults",
+   "values": {
+    "OverrideOfficialDifficulty": {
+     "value": 5.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|OverrideOfficialDifficulty"
+    },
+    "DifficultyOffset": {
+     "value": 1.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|DifficultyOffset"
+    },
+    "XPMultiplier": {
+     "value": 1.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|XPMultiplier"
+    },
+    "TamingSpeedMultiplier": {
+     "value": 1.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|TamingSpeedMultiplier"
+    },
+    "HarvestAmountMultiplier": {
+     "value": 1.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|HarvestAmountMultiplier"
+    },
+    "MatingIntervalMultiplier": {
+     "value": 1.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|MatingIntervalMultiplier"
+    },
+    "EggHatchSpeedMultiplier": {
+     "value": 1.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|EggHatchSpeedMultiplier"
+    },
+    "BabyMatureSpeedMultiplier": {
+     "value": 1.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyMatureSpeedMultiplier"
+    },
+    "BabyCuddleIntervalMultiplier": {
+     "value": 1.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyCuddleIntervalMultiplier"
+    },
+    "BabyImprintAmountMultiplier": {
+     "value": 1.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyImprintAmountMultiplier"
+    },
+    "DestroyTamesOverLevelClamp": {
+     "value": 450,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|DestroyTamesOverLevelClamp"
+    },
+    "MaxPersonalTamedDinos": {
+     "value": 500,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|MaxPersonalTamedDinos"
+    }
+   },
+   "notes_en": "Official servers additionally run live-tuning/event multipliers. MaxPersonalTamedDinos: 500 PvE / 300 PvP.",
+   "notes_de": "Offizielle Server nutzen zusätzlich Live-Tuning/Event-Multiplikatoren. MaxPersonalTamedDinos: 500 PvE / 300 PvP.",
+   "breeding_check": {
+    "cuddle_interval_min": 480.0,
+    "mating_cooldown_min": [
+     1080.0,
+     2880.0
+    ],
+    "incubation_rex_min": 299.0,
+    "incubation_giga_min": 2999.0,
+    "species": {
+     "Dodo": {
+      "maturation_min": 925.0,
+      "imprint_per_cuddle_pct": 59.6,
+      "cuddles_needed_approx": 2
+     },
+     "Giganotosaurus": {
+      "maturation_min": 14639.0,
+      "imprint_per_cuddle_pct": 3.3,
+      "cuddles_needed_approx": 31
+     },
+     "Raptor": {
+      "maturation_min": 2222.0,
+      "imprint_per_cuddle_pct": 22.8,
+      "cuddles_needed_approx": 5
+     },
+     "Rex": {
+      "maturation_min": 5555.0,
+      "imprint_per_cuddle_pct": 8.8,
+      "cuddles_needed_approx": 12
+     }
+    },
+    "species_not_imprintable": [],
+    "species_checked": 131
+   },
+   "name_en": "Official (ASA)",
+   "name_de": "Offiziell (ASA)",
+   "description_en": "Official baseline: all multipliers 1.0, difficulty 5 (wild level 150), official tame caps.",
+   "description_de": "Offizielle Grundwerte: alle Multiplikatoren 1,0, Schwierigkeit 5 (Wild-Level 150), offizielle Zähmlimits.",
+   "icon": "shield-check",
+   "recommended_mode": "replace"
+  },
+  {
+   "id": "casual_x3",
+   "label_en": "Casual 3x",
+   "label_de": "Gemütlich 3x",
+   "desc_en": "3x XP/harvest/taming/breeding, imprint achievable for every species, bigger stacks.",
+   "desc_de": "3x EP/Ernte/Zähmen/Zucht, Prägung für alle Arten erreichbar, größere Stapel.",
+   "base": "defaults",
+   "values": {
+    "OverrideOfficialDifficulty": {
+     "value": 5.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|OverrideOfficialDifficulty"
+    },
+    "XPMultiplier": {
+     "value": 3.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|XPMultiplier"
+    },
+    "HarvestAmountMultiplier": {
+     "value": 3.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|HarvestAmountMultiplier"
+    },
+    "TamingSpeedMultiplier": {
+     "value": 3.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|TamingSpeedMultiplier"
+    },
+    "ResourcesRespawnPeriodMultiplier": {
+     "value": 0.5,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ResourcesRespawnPeriodMultiplier"
+    },
+    "ItemStackSizeMultiplier": {
+     "value": 2.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ItemStackSizeMultiplier"
+    },
+    "CropGrowthSpeedMultiplier": {
+     "value": 3.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|CropGrowthSpeedMultiplier"
+    },
+    "MatingIntervalMultiplier": {
+     "value": 0.33,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|MatingIntervalMultiplier"
+    },
+    "MatingSpeedMultiplier": {
+     "value": 3.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|MatingSpeedMultiplier"
+    },
+    "EggHatchSpeedMultiplier": {
+     "value": 3.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|EggHatchSpeedMultiplier"
+    },
+    "BabyMatureSpeedMultiplier": {
+     "value": 3.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyMatureSpeedMultiplier"
+    },
+    "BabyCuddleIntervalMultiplier": {
+     "value": 0.33,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyCuddleIntervalMultiplier"
+    },
+    "BabyImprintAmountMultiplier": {
+     "value": 3.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyImprintAmountMultiplier"
+    },
+    "AllowAnyoneBabyImprintCuddle": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|AllowAnyoneBabyImprintCuddle"
+    }
+   },
+   "breeding_check": {
+    "cuddle_interval_min": 158.4,
+    "mating_cooldown_min": [
+     356.4,
+     950.4
+    ],
+    "incubation_rex_min": 99.7,
+    "incubation_giga_min": 999.7,
+    "species": {
+     "Dodo": {
+      "maturation_min": 308.3,
+      "imprint_per_cuddle_pct": 100.0,
+      "cuddles_needed_approx": 1
+     },
+     "Giganotosaurus": {
+      "maturation_min": 4879.7,
+      "imprint_per_cuddle_pct": 9.8,
+      "cuddles_needed_approx": 11
+     },
+     "Raptor": {
+      "maturation_min": 740.7,
+      "imprint_per_cuddle_pct": 67.8,
+      "cuddles_needed_approx": 2
+     },
+     "Rex": {
+      "maturation_min": 1851.7,
+      "imprint_per_cuddle_pct": 26.2,
+      "cuddles_needed_approx": 4
+     }
+    },
+    "species_not_imprintable": [],
+    "species_checked": 131
+   },
+   "name_en": "Casual 3x",
+   "name_de": "Gemütlich 3x",
+   "description_en": "3x XP/harvest/taming/breeding, imprint achievable for every species, bigger stacks.",
+   "description_de": "3x EP/Ernte/Zähmen/Zucht, Prägung für alle Arten erreichbar, größere Stapel.",
+   "icon": "coffee",
+   "recommended_mode": "replace"
+  },
+  {
+   "id": "boosted_x10",
+   "label_en": "Boosted 10x",
+   "label_de": "Geboostet 10x",
+   "desc_en": "Fast progression for PvE communities: 10x rates, speed leveling, comfort options.",
+   "desc_de": "Schneller Fortschritt für PvE-Gruppen: 10x Raten, Tempo-Leveln, Komfortoptionen.",
+   "base": "defaults",
+   "values": {
+    "OverrideOfficialDifficulty": {
+     "value": 5.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|OverrideOfficialDifficulty"
+    },
+    "XPMultiplier": {
+     "value": 10.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|XPMultiplier"
+    },
+    "HarvestAmountMultiplier": {
+     "value": 10.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|HarvestAmountMultiplier"
+    },
+    "TamingSpeedMultiplier": {
+     "value": 10.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|TamingSpeedMultiplier"
+    },
+    "ResourcesRespawnPeriodMultiplier": {
+     "value": 0.5,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ResourcesRespawnPeriodMultiplier"
+    },
+    "ItemStackSizeMultiplier": {
+     "value": 5.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ItemStackSizeMultiplier"
+    },
+    "CropGrowthSpeedMultiplier": {
+     "value": 10.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|CropGrowthSpeedMultiplier"
+    },
+    "UseOptimizedHarvestingHealth": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|UseOptimizedHarvestingHealth"
+    },
+    "MatingIntervalMultiplier": {
+     "value": 0.1,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|MatingIntervalMultiplier"
+    },
+    "MatingSpeedMultiplier": {
+     "value": 5.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|MatingSpeedMultiplier"
+    },
+    "EggHatchSpeedMultiplier": {
+     "value": 10.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|EggHatchSpeedMultiplier"
+    },
+    "BabyMatureSpeedMultiplier": {
+     "value": 10.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyMatureSpeedMultiplier"
+    },
+    "BabyCuddleIntervalMultiplier": {
+     "value": 0.1,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyCuddleIntervalMultiplier"
+    },
+    "BabyImprintAmountMultiplier": {
+     "value": 4.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyImprintAmountMultiplier"
+    },
+    "BabyFoodConsumptionSpeedMultiplier": {
+     "value": 0.5,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyFoodConsumptionSpeedMultiplier"
+    },
+    "AllowAnyoneBabyImprintCuddle": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|AllowAnyoneBabyImprintCuddle"
+    },
+    "bAllowSpeedLeveling": {
+     "value": true,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|bAllowSpeedLeveling"
+    },
+    "bAllowFlyerSpeedLeveling": {
+     "value": true,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|bAllowFlyerSpeedLeveling"
+    },
+    "AlwaysAllowStructurePickup": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|AlwaysAllowStructurePickup"
+    },
+    "bAllowUnlimitedRespecs": {
+     "value": true,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|bAllowUnlimitedRespecs"
+    }
+   },
+   "notes_en": "UseOptimizedHarvestingHealth has unknown ASA status; harmless if ignored.",
+   "notes_de": "UseOptimizedHarvestingHealth: ASA-Status unbekannt; schadet nicht, falls ignoriert.",
+   "breeding_check": {
+    "cuddle_interval_min": 48.0,
+    "mating_cooldown_min": [
+     108.0,
+     288.0
+    ],
+    "incubation_rex_min": 29.9,
+    "incubation_giga_min": 299.9,
+    "species": {
+     "Dodo": {
+      "maturation_min": 92.5,
+      "imprint_per_cuddle_pct": 100.0,
+      "cuddles_needed_approx": 1
+     },
+     "Giganotosaurus": {
+      "maturation_min": 1463.9,
+      "imprint_per_cuddle_pct": 13.2,
+      "cuddles_needed_approx": 8
+     },
+     "Raptor": {
+      "maturation_min": 222.2,
+      "imprint_per_cuddle_pct": 91.3,
+      "cuddles_needed_approx": 2
+     },
+     "Rex": {
+      "maturation_min": 555.5,
+      "imprint_per_cuddle_pct": 35.3,
+      "cuddles_needed_approx": 3
+     }
+    },
+    "species_not_imprintable": [],
+    "species_checked": 131
+   },
+   "name_en": "Boosted 10x",
+   "name_de": "Geboostet 10x",
+   "description_en": "Fast progression for PvE communities: 10x rates, speed leveling, comfort options.",
+   "description_de": "Schneller Fortschritt für PvE-Gruppen: 10x Raten, Tempo-Leveln, Komfortoptionen.",
+   "icon": "rocket",
+   "recommended_mode": "replace"
+  },
+  {
+   "id": "solo_small",
+   "label_en": "Solo / Small group",
+   "label_de": "Solo / Kleine Gruppe",
+   "desc_en": "For 1-5 players: higher rates, no decay, quick breeding that is still imprintable for all species.",
+   "desc_de": "Für 1-5 Spieler: höhere Raten, kein Verfall, schnelle Zucht, die für alle Arten prägbar bleibt.",
+   "base": "defaults",
+   "values": {
+    "OverrideOfficialDifficulty": {
+     "value": 5.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|OverrideOfficialDifficulty"
+    },
+    "XPMultiplier": {
+     "value": 3.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|XPMultiplier"
+    },
+    "HarvestAmountMultiplier": {
+     "value": 3.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|HarvestAmountMultiplier"
+    },
+    "TamingSpeedMultiplier": {
+     "value": 6.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|TamingSpeedMultiplier"
+    },
+    "ResourcesRespawnPeriodMultiplier": {
+     "value": 0.5,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ResourcesRespawnPeriodMultiplier"
+    },
+    "ItemStackSizeMultiplier": {
+     "value": 3.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ItemStackSizeMultiplier"
+    },
+    "CropGrowthSpeedMultiplier": {
+     "value": 4.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|CropGrowthSpeedMultiplier"
+    },
+    "MatingIntervalMultiplier": {
+     "value": 0.15,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|MatingIntervalMultiplier"
+    },
+    "MatingSpeedMultiplier": {
+     "value": 3.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|MatingSpeedMultiplier"
+    },
+    "EggHatchSpeedMultiplier": {
+     "value": 10.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|EggHatchSpeedMultiplier"
+    },
+    "BabyMatureSpeedMultiplier": {
+     "value": 20.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyMatureSpeedMultiplier"
+    },
+    "BabyCuddleIntervalMultiplier": {
+     "value": 0.05,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyCuddleIntervalMultiplier"
+    },
+    "BabyImprintAmountMultiplier": {
+     "value": 4.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyImprintAmountMultiplier"
+    },
+    "BabyCuddleGracePeriodMultiplier": {
+     "value": 2.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyCuddleGracePeriodMultiplier"
+    },
+    "AllowAnyoneBabyImprintCuddle": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|AllowAnyoneBabyImprintCuddle"
+    },
+    "bAllowUnlimitedRespecs": {
+     "value": true,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|bAllowUnlimitedRespecs"
+    },
+    "AllowRaidDinoFeeding": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|AllowRaidDinoFeeding"
+    },
+    "DisableStructureDecayPvE": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|DisableStructureDecayPvE"
+    },
+    "DisableDinoDecayPvE": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|DisableDinoDecayPvE"
+    },
+    "AlwaysAllowStructurePickup": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|AlwaysAllowStructurePickup"
+    },
+    "AllowFlyerCarryPvE": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|AllowFlyerCarryPvE"
+    },
+    "AutoSavePeriodMinutes": {
+     "value": 10.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|AutoSavePeriodMinutes"
+    }
+   },
+   "notes_en": "Deliberately NOT using bUseSingleplayerSettings: its x35 maturation with x0.17 cuddle interval makes most small/medium species un-imprintable.",
+   "notes_de": "Bewusst OHNE bUseSingleplayerSettings: dessen x35 Aufzucht mit x0,17 Knuddel-Intervall macht die meisten kleinen/mittleren Arten unprägbar.",
+   "breeding_check": {
+    "cuddle_interval_min": 24.0,
+    "mating_cooldown_min": [
+     162.0,
+     432.0
+    ],
+    "incubation_rex_min": 29.9,
+    "incubation_giga_min": 299.9,
+    "species": {
+     "Dodo": {
+      "maturation_min": 46.2,
+      "imprint_per_cuddle_pct": 100.0,
+      "cuddles_needed_approx": 1
+     },
+     "Giganotosaurus": {
+      "maturation_min": 732.0,
+      "imprint_per_cuddle_pct": 13.2,
+      "cuddles_needed_approx": 8
+     },
+     "Raptor": {
+      "maturation_min": 111.1,
+      "imprint_per_cuddle_pct": 91.3,
+      "cuddles_needed_approx": 2
+     },
+     "Rex": {
+      "maturation_min": 277.8,
+      "imprint_per_cuddle_pct": 35.3,
+      "cuddles_needed_approx": 3
+     }
+    },
+    "species_not_imprintable": [],
+    "species_checked": 131
+   },
+   "name_en": "Solo / Small group",
+   "name_de": "Solo / Kleine Gruppe",
+   "description_en": "For 1-5 players: higher rates, no decay, quick breeding that is still imprintable for all species.",
+   "description_de": "Für 1-5 Spieler: höhere Raten, kein Verfall, schnelle Zucht, die für alle Arten prägbar bleibt.",
+   "icon": "user",
+   "recommended_mode": "replace"
+  },
+  {
+   "id": "fast_breeding",
+   "label_en": "Fast Breeding (SpawnItems)",
+   "label_de": "Schnellzucht (SpawnItems)",
+   "desc_en": "Breeding-only overlay: Rex adult in ~45 min, Giga ~2 h, egg hatches in seconds/minutes, every species imprintable in 1-3 cuddles.",
+   "desc_de": "Nur-Zucht-Overlay: Rex in ~45 Min. erwachsen, Giga ~2 h, Eier schlüpfen in Sekunden/Minuten, jede Art in 1-3 Knuddeleinheiten prägbar.",
+   "base": null,
+   "values": {
+    "MatingIntervalMultiplier": {
+     "value": 0.001,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|MatingIntervalMultiplier"
+    },
+    "MatingSpeedMultiplier": {
+     "value": 2.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|MatingSpeedMultiplier"
+    },
+    "EggHatchSpeedMultiplier": {
+     "value": 1000.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|EggHatchSpeedMultiplier"
+    },
+    "BabyMatureSpeedMultiplier": {
+     "value": 125.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyMatureSpeedMultiplier"
+    },
+    "BabyCuddleIntervalMultiplier": {
+     "value": 0.01,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyCuddleIntervalMultiplier"
+    },
+    "BabyCuddleGracePeriodMultiplier": {
+     "value": 10.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyCuddleGracePeriodMultiplier"
+    },
+    "BabyCuddleLoseImprintQualitySpeedMultiplier": {
+     "value": 0.015,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyCuddleLoseImprintQualitySpeedMultiplier"
+    },
+    "BabyImprintAmountMultiplier": {
+     "value": 10.0,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyImprintAmountMultiplier"
+    },
+    "BabyFoodConsumptionSpeedMultiplier": {
+     "value": 0.25,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|BabyFoodConsumptionSpeedMultiplier"
+    }
+   },
+   "notes_en": "Replaces v1: MatingInterval 0.000001 -> 0.001 (1-3 min cooldown, avoids egg floods), CuddleInterval 0.0232 -> 0.01 and ImprintAmount 4 -> 10 so small species (Dodo, Compy, Dilo, ...) can be imprinted before adulthood. Overlay: other settings are not touched.",
+   "notes_de": "Ersetzt v1: MatingInterval 0.000001 -> 0.001 (1-3 Min. Abklingzeit, verhindert Eierflut), CuddleInterval 0.0232 -> 0.01 und ImprintAmount 4 -> 10, damit kleine Arten (Dodo, Compy, Dilo, ...) vor dem Erwachsenwerden geprägt werden können. Overlay: andere Einstellungen bleiben unverändert.",
+   "legacy_id": "fast_breeding",
+   "breeding_check": {
+    "cuddle_interval_min": 4.8,
+    "mating_cooldown_min": [
+     1.08,
+     2.88
+    ],
+    "incubation_rex_min": 0.3,
+    "incubation_giga_min": 3.0,
+    "species": {
+     "Dodo": {
+      "maturation_min": 7.4,
+      "imprint_per_cuddle_pct": 100.0,
+      "cuddles_needed_approx": 1
+     },
+     "Giganotosaurus": {
+      "maturation_min": 117.1,
+      "imprint_per_cuddle_pct": 41.4,
+      "cuddles_needed_approx": 3
+     },
+     "Raptor": {
+      "maturation_min": 17.8,
+      "imprint_per_cuddle_pct": 100.0,
+      "cuddles_needed_approx": 1
+     },
+     "Rex": {
+      "maturation_min": 44.4,
+      "imprint_per_cuddle_pct": 100.0,
+      "cuddles_needed_approx": 1
+     }
+    },
+    "species_not_imprintable": [],
+    "species_checked": 131
+   },
+   "name_en": "Fast Breeding (SpawnItems)",
+   "name_de": "Schnellzucht (SpawnItems)",
+   "description_en": "Breeding-only overlay: Rex adult in ~45 min, Giga ~2 h, egg hatches in seconds/minutes, every species imprintable in 1-3 cuddles.",
+   "description_de": "Nur-Zucht-Overlay: Rex in ~45 Min. erwachsen, Giga ~2 h, Eier schlüpfen in Sekunden/Minuten, jede Art in 1-3 Knuddeleinheiten prägbar.",
+   "icon": "egg",
+   "badge": "SpawnItems",
+   "recommended_mode": "merge"
+  },
+  {
+   "id": "hardcore",
+   "label_en": "Hardcore",
+   "label_de": "Hardcore",
+   "desc_en": "Harsher survival: stronger/higher-level wild dinos, more hunger/thirst, fewer HUD aids, level reset on death.",
+   "desc_de": "Härteres Überleben: stärkere/höherstufige Wild-Dinos, mehr Hunger/Durst, weniger HUD-Hilfen, Level-Reset beim Tod.",
+   "base": "defaults",
+   "values": {
+    "OverrideOfficialDifficulty": {
+     "value": 6.0,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|OverrideOfficialDifficulty"
+    },
+    "DinoDamageMultiplier": {
+     "value": 1.5,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|DinoDamageMultiplier"
+    },
+    "DinoResistanceMultiplier": {
+     "value": 0.8,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|DinoResistanceMultiplier"
+    },
+    "PlayerResistanceMultiplier": {
+     "value": 1.25,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|PlayerResistanceMultiplier"
+    },
+    "PlayerCharacterFoodDrainMultiplier": {
+     "value": 1.5,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|PlayerCharacterFoodDrainMultiplier"
+    },
+    "PlayerCharacterWaterDrainMultiplier": {
+     "value": 1.5,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|PlayerCharacterWaterDrainMultiplier"
+    },
+    "PlayerCharacterStaminaDrainMultiplier": {
+     "value": 1.25,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|PlayerCharacterStaminaDrainMultiplier"
+    },
+    "GlobalSpoilingTimeMultiplier": {
+     "value": 0.75,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|GlobalSpoilingTimeMultiplier"
+    },
+    "ServerHardcore": {
+     "value": true,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ServerHardcore"
+    },
+    "ShowMapPlayerLocation": {
+     "value": false,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ShowMapPlayerLocation"
+    },
+    "ServerCrosshair": {
+     "value": false,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ServerCrosshair"
+    },
+    "AllowHitMarkers": {
+     "value": false,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|AllowHitMarkers"
+    },
+    "ShowFloatingDamageText": {
+     "value": false,
+     "file": "GameUserSettings.ini",
+     "section": "ServerSettings",
+     "id": "GameUserSettings.ini|ServerSettings|ShowFloatingDamageText"
+    },
+    "bUseCorpseLocator": {
+     "value": false,
+     "file": "Game.ini",
+     "section": "/script/shootergame.shootergamemode",
+     "id": "Game.ini|/script/shootergame.shootergamemode|bUseCorpseLocator"
+    }
+   },
+   "notes_en": "ServerHardcore resets characters to level 1 on death - confirm with players first. Difficulty 6 = max wild level 180.",
+   "notes_de": "ServerHardcore setzt Charaktere beim Tod auf Level 1 zurück – vorher mit den Spielern abstimmen. Schwierigkeit 6 = max. Wild-Level 180.",
+   "breeding_check": {
+    "cuddle_interval_min": 480.0,
+    "mating_cooldown_min": [
+     1080.0,
+     2880.0
+    ],
+    "incubation_rex_min": 299.0,
+    "incubation_giga_min": 2999.0,
+    "species": {
+     "Dodo": {
+      "maturation_min": 925.0,
+      "imprint_per_cuddle_pct": 59.6,
+      "cuddles_needed_approx": 2
+     },
+     "Giganotosaurus": {
+      "maturation_min": 14639.0,
+      "imprint_per_cuddle_pct": 3.3,
+      "cuddles_needed_approx": 31
+     },
+     "Raptor": {
+      "maturation_min": 2222.0,
+      "imprint_per_cuddle_pct": 22.8,
+      "cuddles_needed_approx": 5
+     },
+     "Rex": {
+      "maturation_min": 5555.0,
+      "imprint_per_cuddle_pct": 8.8,
+      "cuddles_needed_approx": 12
+     }
+    },
+    "species_not_imprintable": [],
+    "species_checked": 131
+   },
+   "name_en": "Hardcore",
+   "name_de": "Hardcore",
+   "description_en": "Harsher survival: stronger/higher-level wild dinos, more hunger/thirst, fewer HUD aids, level reset on death.",
+   "description_de": "Härteres Überleben: stärkere/höherstufige Wild-Dinos, mehr Hunger/Durst, weniger HUD-Hilfen, Level-Reset beim Tod.",
+   "icon": "skull",
+   "recommended_mode": "replace"
+  }
+ ],
+ "v1_evaluation": {
+  "v1_ark_original": {
+   "cuddle_interval_min": 480.0,
+   "mating_cooldown_min": [
+    1080.0,
+    2880.0
+   ],
+   "incubation_rex_min": 99.7,
+   "incubation_giga_min": 999.7,
+   "species": {
+    "Dodo": {
+     "maturation_min": 185.0,
+     "imprint_per_cuddle_pct": 100.0,
+     "cuddles_needed_approx": null
+    },
+    "Giganotosaurus": {
+     "maturation_min": 2927.8,
+     "imprint_per_cuddle_pct": 17.1,
+     "cuddles_needed_approx": 6
+    },
+    "Raptor": {
+     "maturation_min": 444.4,
+     "imprint_per_cuddle_pct": 100.0,
+     "cuddles_needed_approx": null
+    },
+    "Rex": {
+     "maturation_min": 1111.0,
+     "imprint_per_cuddle_pct": 48.4,
+     "cuddles_needed_approx": 3
+    }
+   },
+   "species_not_imprintable": [
+    "Anglerfish",
+    "Araneo",
+    "Archaeopteryx",
+    "Beelzebufo",
+    "Carbonemys",
+    "Compy",
+    "Deinonychus",
+    "Dilophosaur",
+    "Dimorphodon",
+    "Diplocaulus",
+    "Dodo",
+    "Gallimimus",
+    "Hesperornis",
+    "Ichthyornis",
+    "Jerboa",
+    "Kairuku",
+    "Kaprosuchus",
+    "Lymantria",
+    "Lystrosaurus",
+    "Manta",
+    "Megalania",
+    "Mesopithecus",
+    "Morellatops",
+    "Onyc",
+    "Otter",
+    "Oviraptor",
+    "Pachy",
+    "Parasaur",
+    "Pegomastax",
+    "Pelagornis",
+    "Pteranodon",
+    "Pulmonoscorpius",
+    "Raptor",
+    "Sinomacrops",
+    "Tek Parasaur",
+    "Tek Raptor",
+    "Troodon",
+    "Vulture"
+   ],
+   "species_checked": 131
+  },
+  "v1_fast_breeding": {
+   "cuddle_interval_min": 11.14,
+   "mating_cooldown_min": [
+    0.0,
+    0.0
+   ],
+   "incubation_rex_min": 0.3,
+   "incubation_giga_min": 3.0,
+   "species": {
+    "Dodo": {
+     "maturation_min": 7.4,
+     "imprint_per_cuddle_pct": 100.0,
+     "cuddles_needed_approx": null
+    },
+    "Giganotosaurus": {
+     "maturation_min": 117.1,
+     "imprint_per_cuddle_pct": 39.0,
+     "cuddles_needed_approx": 3
+    },
+    "Raptor": {
+     "maturation_min": 17.8,
+     "imprint_per_cuddle_pct": 100.0,
+     "cuddles_needed_approx": 1
+    },
+    "Rex": {
+     "maturation_min": 44.4,
+     "imprint_per_cuddle_pct": 100.0,
+     "cuddles_needed_approx": 1
+    }
+   },
+   "species_not_imprintable": [
+    "Archaeopteryx",
+    "Carbonemys",
+    "Compy",
+    "Dilophosaur",
+    "Dodo",
+    "Jerboa",
+    "Lystrosaurus",
+    "Otter",
+    "Oviraptor",
+    "Troodon"
+   ],
+   "species_checked": 131
+  }
+ }
+}

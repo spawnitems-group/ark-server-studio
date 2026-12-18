@@ -1,0 +1,497 @@
+{
+ "analyzer": {
+  "crash_on_start_mods": {
+   "explain": "It crashed {n} time(s) within the first minutes and uses {mods} mod(s). Mods are the most common cause after an ARK patch or a mod update.",
+   "fix": "Let the manager find the broken mod: it starts the server with half of the mods at a time until it knows the culprit, then disables only that mod.",
+   "title": "The server crashes while starting - possibly a mod"
+  },
+  "exit_unknown": {
+   "explain": "This exit code is not in our list. The log lines below usually show what happened.",
+   "fix": "Copy the diagnostic report and check the log for errors.",
+   "title": "The server stopped unexpectedly (exit code {code})"
+  },
+  "nothing_found": "No known problem found in the recent logs."
+ },
+ "b": {
+  "back": "Back",
+  "cancel": "Cancel",
+  "close": "Close",
+  "copied": "Copied to clipboard",
+  "next": "Next",
+  "save": "Save",
+  "saved": "Saved",
+  "undo": "Undo"
+ },
+ "backup": {
+  "error": {
+   "bad_archive": "This file is not a valid backup of this manager.",
+   "busy": "A backup or restore is already running for this server.",
+   "checksum": "The backup file is damaged (checksum mismatch in {file}). Nothing was changed.",
+   "corrupt_save": "The world save looks damaged ({file}). The backup was not created so it cannot replace a good one.",
+   "disk_space": "Not enough free disk space for the backup ({free_mb} MB free, {needed_mb} MB needed). Free up space or choose another backup folder.",
+   "failed": "The backup failed: {error}",
+   "no_save": "No world save found yet - start the server once so it can create its world.",
+   "not_found": "This backup no longer exists.",
+   "restore_failed": "Restore failed - your previous world was put back. ({error})",
+   "save_changing": "The save kept changing while it was copied. Try again in a minute.",
+   "server_running": "The server is running. Stop it first - or let the manager stop it for you.",
+   "stop_failed": "The server could not be stopped, so nothing was restored.",
+   "unknown_server": "Unknown server.",
+   "unsafe_archive": "The backup archive contains an unsafe file path and was rejected.",
+   "wrong_map": "This backup is for map {backup_map}, but the server uses {map}.",
+   "zip_failed": "The backup archive could not be verified ({file})."
+  },
+  "label": {
+   "auto": "Automatic",
+   "manual": "Manual",
+   "on-stop": "On stop",
+   "pre-restore": "Before restore",
+   "pre-update": "Before update",
+   "scheduled": "Scheduled"
+  },
+  "step": {
+   "copying": "Copying save files…",
+   "done": "Done",
+   "extracting": "Unpacking and checking the backup…",
+   "pre_restore": "Securing the current world first…",
+   "retention": "Removing old automatic backups…",
+   "saving": "Saving the world…",
+   "starting": "Starting the server again…",
+   "stopping": "Stopping the server…",
+   "swapping": "Putting the backup in place…",
+   "verifying": "Checking the copy…",
+   "zipping": "Packing the backup…"
+  }
+ },
+ "bisect": {
+  "busy": "Another action is running for this server.",
+  "combination": "No single mod is broken - the crash comes from a combination of: {mods}.",
+  "found": "Found it: mod {mod} ({name}) makes the server crash. It was disabled.",
+  "no_mods": "This server has no active mods.",
+  "not_reproduced": "With all mods the server started fine this time - no broken mod found.",
+  "step": {
+   "finishing": "Disabling the broken mod and starting normally…",
+   "full": "Starting with all {n} mods to reproduce the crash…",
+   "half": "Test {i}: starting with {n} of the mods…",
+   "stopping": "Stopping the test server…",
+   "vanilla": "Test 1: starting without mods…"
+  },
+  "unsupported": "Your manager version cannot start with a custom mod list.",
+  "vanilla_fails": "The server crashes even without mods - the cause is not a mod. See the crash explanation."
+ },
+ "doctor": {
+  "build": {
+   "fail": "Your server (build {installed}) is older than the game (build {latest}). Players with the new version cannot see it in the list.",
+   "ok": "Build {installed} is the newest version.",
+   "pending": "An interrupted update was detected - repair the installation.",
+   "unknown": "Could not compare with the newest version right now."
+  },
+  "certs": {
+   "fail": "Missing: {missing}. On Windows Server the server stays invisible and mods fail without them.",
+   "ok": "Certificates for the server list and mods are present.",
+   "old": "Amazon Root CA 1 and both revocation lists are present. Amazon RSA 2048 M02 is also in the root store. Expiry was not checked.",
+   "warn": "Missing: {missing}. Windows 10/11 usually fetches them itself; install them if the server is not listed."
+  },
+  "check": {
+   "build": "Server version up to date",
+   "certs": "Security certificates (Amazon Root CA / CRL)",
+   "cpu": "Processor features",
+   "disk": "Disk space",
+   "firewall": "Windows firewall rule",
+   "installed": "Server files installed",
+   "listing": "Visible in the server list",
+   "mods": "Mods",
+   "passwords": "Passwords",
+   "permissions": "Write access to the server folder",
+   "ports": "Ports free",
+   "public_ip": "Internet address (CGNAT)",
+   "ram": "Memory (RAM)",
+   "rcon": "Admin connection (RCON)",
+   "recent_crash": "Recent crashes",
+   "session_name": "Server name",
+   "vcredist": "Windows runtimes (Visual C++ / DirectX)"
+  },
+  "cpu": {
+   "cores": "Only {cores} CPU threads - ASA wants about 4 per map.",
+   "fail": "Your CPU (or VM CPU type) lacks AVX. ASA crashes with 0xC000001D. In VMs set the CPU type to 'host'.",
+   "ok": "Your CPU supports AVX/AVX2.",
+   "warn": "AVX2 is missing - some builds may crash. In VMs set the CPU type to 'host'."
+  },
+  "disk": {
+   "fail": "Only {free_gb} GB free - saves and updates will fail.",
+   "ok": "{free_gb} GB free on the server drive.",
+   "warn": "Only {free_gb} GB free - updates need about 30 GB."
+  },
+  "firewall": {
+   "program": "Program rule found for the server (profiles: {profiles}).",
+   "block": "Review blocking game rules in Windows Firewall. Keep RCON protection enabled.",
+   "fail": "Studio could not confirm its own rule for UDP {port}. Other Windows rules may allow connections. Test joining from another device.",
+   "ok": "Inbound UDP {port} is allowed."
+  },
+  "fix": {
+   "check_crls": "Show steps",
+   "backup_now": "Back up now",
+   "cleanup_disk": "Free up space",
+   "disable_missing_mods": "Disable missing mods",
+   "disable_mod": "Disable this mod",
+   "disable_pc_only_mods": "Disable PC-only mods",
+   "disable_plugin": "Show steps",
+   "enable_rcon": "Repair RCON",
+   "find_broken_mod": "Find the broken mod",
+   "fix_map_name": "Choose the map",
+   "ini_remove_activemapmod": "Remove ActiveMapMod line",
+   "install_amazon_certs": "Install Amazon Root CA 1",
+   "install_prerequisites": "Install runtimes",
+   "install_server": "Install server",
+   "install_xaudio2_redist": "Install XAudio2 file",
+   "open_backups": "Open backups",
+   "open_firewall": "Open firewall (admin prompt)",
+   "reassign_ports": "Pick free ports",
+   "remove_old_cert": "Show steps",
+   "repair_cluster_dir": "Repair cluster folder",
+   "repair_ini_sections": "Repair INI sections",
+   "repair_install": "Repair installation",
+   "repair_permissions": "Repair permissions",
+   "reset_watchdog": "Resume watchdog",
+   "resolve_port_conflict": "Pick free ports",
+   "restart_server": "Restart server",
+   "restore_last_good_backup": "Restore last good backup",
+   "retry_steamcmd": "Retry update",
+   "retry_with_render_fallback": "Show steps",
+   "rewrite_launch_args": "Clean up launch options",
+   "run_doctor_network": "Run network check",
+   "run_doctor_visibility": "Run visibility check",
+   "safe_mode_start": "Start in safe mode",
+   "set_nobattleye": "Turn BattlEye off",
+   "start_server": "Start server",
+   "start_without_asaapi": "Start without plugins",
+   "sync_winlive_maxplayers": "Use this as player slots",
+   "update_server": "Update now"
+  },
+  "installed": {
+   "fail": "The server is not installed yet.",
+   "ok": "ArkAscendedServer.exe found."
+  },
+  "listing": {
+   "fail": "Your server does not appear in the list. Check the other red items first.",
+   "off": "Only checked while the server is online.",
+   "ok": "Your server is in the official ARK server list.",
+   "wait": "Not listed yet - new servers need 1-10 minutes after 'online'.",
+   "search_open": "No match in the downloaded list. In Unofficial, turn on Show Player Servers, clear map filters and search by name.",
+   "search_locked": "No match in the downloaded list. In Unofficial, turn on Show Player Servers and Show Password Protected Servers. Search by name and enter the password in game."
+  },
+  "manual": {
+   "crls": "Allow Windows to retrieve the Amazon M02 and M04 revocation lists. Check proxy and firewall access to crl.r2m02.amazontrust.com and crl.r2m04.amazontrust.com, then rerun Doctor.",
+   "asaapi": "Rename ShooterGame\\Binaries\\Win64\\version.dll (AsaApi loader) to version.dll.off, start the server, and update AsaApi when a version for the new ARK build is out.",
+   "cgnat": "Ask your internet provider for a public IPv4 address (often called 'Dual Stack' or 'public IP'), or use a tunnel service. Friends in your own network can still join.",
+   "cpu": "On Proxmox/Hyper-V/VMware set the VM CPU type to 'host' (passthrough). On real hardware the CPU is too old for ASA.",
+   "map": "Open the server settings and choose the map from the list. For mod maps enter the map name AND its mod ID.",
+   "old_cert": "Check the issuer and expiry date in certlm.msc. The name alone is no reason to remove a certificate.",
+   "plugin": "Open ShooterGame\\Binaries\\Win64\\ArkApi\\Plugins, rename the failing plugin folder (e.g. add '.off'), then restart. Check the plugin page for an update for the current ARK version.",
+   "render": "Update the graphics driver (or enable the Microsoft Basic Display Adapter) and restart Windows. On a VM, add a virtual display adapter."
+  },
+  "mods": {
+   "fail": "{problem}",
+   "none": "No mods active.",
+   "ok": "{n} mods checked - all available.",
+   "warn": "{problem}"
+  },
+  "passwords": {
+   "chars": "The join password contains spaces or special characters - consoles often cannot type them.",
+   "ok": "Passwords are valid.",
+   "same": "The join password equals the admin password - every player could become admin!",
+   "weak": "The admin password is short - use 12+ letters and numbers."
+  },
+  "permissions": {
+   "fail": "The save folder is not writable ({path}). Saves will be lost.",
+   "ok": "The manager and the server can write the save folder."
+  },
+  "ports": {
+   "fail": "Port problem: {problem}",
+   "ok": "Game port UDP {game} and RCON TCP {rcon} are free.",
+   "running": "The server is using UDP {game} right now."
+  },
+  "public_ip": {
+   "ok": "Public IP {ip} - port forwarding can work.",
+   "unknown": "WAN IPv4 not verified. Check the router for DS-Lite.",
+   "warn": "Your provider probably shares one internet address (CGNAT). Port forwarding may not work - ask for a public IPv4."
+  },
+  "ram": {
+   "fail": "Only {total_gb} GB RAM in this PC. ASA needs at least 16 GB.",
+   "ok": "{total_gb} GB RAM, {free_gb} GB free - enough for {map}.",
+   "warn": "{free_gb} GB free, {map} needs about {need_gb} GB. The server may crash or lag."
+  },
+  "rcon": {
+   "fail": "The server does not answer on RCON port {port}. Status, players and safe stop work worse.",
+   "off": "Only checked while the server runs.",
+   "ok": "The manager can talk to the server."
+  },
+  "recent_crash": {
+   "ok": "No crash recorded.",
+   "suspended": "Automatic restarts are paused after repeated crashes.",
+   "warn": "Last crash: {title}"
+  },
+  "result": {
+   "crls_missing": "Amazon Root CA 1 is present. Revocation lists are still missing. Run Doctor for instructions.",
+   "root_missing": "Amazon Root CA 1 still missing after installation.",
+   "already_present": "Root and revocation lists already present.",
+   "store_unreadable": "Cannot read the certificate stores.",
+   "done": "Done.",
+   "done_restart": "Done. Restart the server to apply it.",
+   "download_failed": "Download failed: {error}",
+   "freed": "{mb} MB freed.",
+   "install_failed": "Installation failed (code {code}).",
+   "manual": "This needs a few manual steps:",
+   "mods_disabled": "Disabled: {mods}. Restart the server to apply.",
+   "needs_confirm": "Please confirm - this replaces the current world with the backup from {created}. The current world is saved first.",
+   "no_good_backup": "No verified backup found.",
+   "no_mods_found": "No affected mods found - try 'Find the broken mod'.",
+   "not_supported": "Your manager version cannot do this automatically.",
+   "nothing": "Nothing to fix.",
+   "ports_changed": "New ports: game UDP {game}, RCON TCP {rcon}. Update your router's port forwarding!",
+   "started": "Started - follow the progress at the top.",
+   "stop_first": "Stop the server first - this change must not happen while it runs.",
+   "uac_cancelled": "The Windows admin prompt was cancelled - nothing was changed.",
+   "unknown_action": "Unknown fix.",
+   "verify_failed": "The downloaded certificate did not match the expected fingerprint - not installed.",
+   "windows_only": "This fix needs Windows."
+  },
+  "session_name": {
+   "fail": "The name contains forbidden characters (? \" or line breaks).",
+   "long": "The name is very long ({n} characters) - the list may cut it off.",
+   "ok": "'{name}' is fine.",
+   "warn": "Special characters or emojis make the server hard to find on consoles. Prefer letters, numbers and spaces."
+  },
+  "skip": {
+   "error": "Check could not run: {error}",
+   "no_service": "Not available in this version.",
+   "not_windows": "Only available on Windows."
+  },
+  "step": {
+   "running": "Checking: {check}"
+  },
+  "summary": "{fail} problems, {warn} warnings, {ok} OK",
+  "vcredist": {
+   "fail": "Missing: {missing}. The server may not start (0xC0000135).",
+   "ok": "Visual C++ 2013 and 2015-2022 (x64) are installed."
+  }
+ },
+ "error": {
+  "job_not_cancellable": "This task can no longer be cancelled.",
+  "job_not_found": "Job not found.",
+  "server_not_found": "Server not found."
+ },
+ "logs": {
+  "source": {
+   "game": "ARK server log",
+   "manager": "Manager",
+   "stdout": "Server console output"
+  }
+ },
+ "logtail": {
+  "truncated": "… {n} more log lines (open the log for everything)"
+ },
+ "mods": {
+  "error": {
+   "ase": "This is an ARK: Survival Evolved (ASE) mod. ASA only uses mods from CurseForge (curseforge.com/ark-survival-ascended). Search the mod there and paste that link or its Project ID.",
+   "empty": "Please paste a CurseForge link or mod ID.",
+   "invalid": "That does not look like a mod. Paste the CurseForge link or the Project ID (a number like 928708, shown on the mod page under 'About Project').",
+   "network": "CurseForge could not be reached. Paste the Project ID instead or try again.",
+   "not_asa": "Mod {id} is not an ARK: Survival Ascended mod.",
+   "not_found": "Mod {id} does not exist on CurseForge (deleted or hidden). A missing mod crashes the server at start.",
+   "offline_slug": "Looking up the link needs internet.",
+   "other_game": "This CurseForge link belongs to another game ({game}). Use a mod from curseforge.com/ark-survival-ascended.",
+   "too_many": "At most {max} mods per request."
+  },
+  "issue": {
+   "active_and_passive": "Mod {id} is both active and passive - keep it in one list only.",
+   "ase_id": "{id} looks like an ASE Steam Workshop ID. ASA only loads CurseForge mods.",
+   "duplicate": "Mod {id} is in the list {n} times.",
+   "invalid_id": "'{id}' is not a valid mod ID (numbers only).",
+   "many_mods": "{n} mods: the server will need longer to start and players longer to join.",
+   "map_mod_missing": "The map {map} needs mod {id}. Add it to the active mods.",
+   "not_asa": "Mod {id} ({name}) is not an ASA mod.",
+   "not_crossplay": "{name} has no console version - PS5/Xbox players cannot join while it is active.",
+   "not_found": "Mod {id} no longer exists on CurseForge. The server would crash about 40 s after start."
+  },
+  "toast": {
+   "update_available": "{n} mod update(s) available - a restart installs them."
+  },
+  "warn": {
+   "unverified": "Could not check mod {id} right now (offline?). It was added anyway - the server downloads it at start."
+  }
+ },
+ "network": {
+  "cgnat": {
+   "double_nat": "Your router itself only has a private/CGNAT address ({wan}). Friends from the internet cannot reach the server until the upstream router or provider forwards the port (or you get a public IPv4).",
+   "likely": "Your router reports a different internet address ({wan}) than the internet sees ({pub}). That usually means CGNAT or a second router - port forwarding may not work.",
+   "no": "Your router has the public IP itself - port forwarding will work.",
+   "unknown": "WAN IPv4 not verified. Check the router for DS-Lite.",
+   "yes": "Your internet provider shares one public IP between many customers (CGNAT). Port forwarding cannot work - ask your provider for a public IPv4 address or use a VPN/tunnel service."
+  },
+  "firewall": {
+   "bad_path": "The server path contains characters the firewall command cannot handle ({path}). Move the server to a simpler folder such as C:\\ArkServers.",
+   "bad_port": "Invalid game port {port}.",
+   "created": "Firewall rule created for UDP port {port}.",
+   "failed": "The firewall command failed (exit code {code}).",
+   "not_installed": "The server is not installed yet.",
+   "step": {
+    "checking": "Checking the current rules…",
+    "uac": "Please confirm the Windows prompt (administrator rights for this one step)…",
+    "verifying": "Verifying…"
+   },
+   "uac_cancelled": "The Windows administrator prompt was cancelled - no firewall rule was created.",
+   "unsupported": "Firewall rules can only be created on Windows."
+  },
+  "forward": {
+   "howto": "In your router, forward UDP port {port} to {ip}. Do NOT forward the RCON port."
+  },
+  "join": {
+   "console": "Console players: Join ARK → Unofficial → enable \"Show Player Servers\" → search exactly \"{name}\".",
+   "console_blocked": "Console players cannot join: the server only allows PC (change the platform setting).",
+   "pc": "PC players: open the console in the main menu (Tab or ~) and enter the command.",
+   "locked": "Open Join ARK → Unofficial and select all maps. Enable “Show Player Servers” and “Show Password Protected Servers”. Search for “{name}”, refresh the list and select the server. Enter the game password when prompted. Ask the host for it separately."
+  },
+  "listing": {
+   "fetch_failed": "Could not download the official server list. Try again in a minute.",
+   "hint": {
+    "name_taken": "{count} other server(s) use the same name. Console players search by name - pick a unique session name.",
+    "not_running": "The server is not running.",
+    "other_port": "Servers with your IP are listed on other ports ({ports}) - is the game port right?",
+    "outdated": "Your server runs version {yours}, most servers run {current}. Players with the newest game version cannot join - update the server.",
+    "wait": "A freshly started server can take up to 5 minutes until it shows up in the list."
+   }
+  }
+ },
+ "notify": {
+  "error": {
+   "invalid": "Please check the highlighted webhook.",
+   "unknown_webhook": "Unknown webhook."
+  },
+  "test": {
+   "failed": "Discord answered with HTTP {status}.",
+   "invalid_url": "This is not a Discord webhook link. In Discord: channel settings → Integrations → Webhooks → Copy URL.",
+   "network": "Discord could not be reached ({error}). Check the internet connection.",
+   "not_found": "Discord says this webhook does not exist (deleted?). Create a new one and paste it here.",
+   "ok": "Test message sent - check your Discord channel.",
+   "rate_limited": "Discord is rate-limiting this webhook. Try again in a minute."
+  },
+  "toggle": {
+   "backup": "Backup created / restored",
+   "backup_failed": "Backup failed",
+   "countdown": "Restart countdown",
+   "crash": "Crashes & crash loops",
+   "player_join": "Player joined",
+   "player_leave": "Player left",
+   "start": "Server started / online",
+   "stop": "Server stopped",
+   "update": "Updates (available, installed, failed)"
+  },
+  "webhook": {
+   "disabled": "Disabled after Discord answered {reason} - paste a new webhook link."
+  }
+ },
+ "players": {
+  "error": {
+   "empty_message": "Please enter a message.",
+   "invalid_id": "'{id}' is not a valid player ID (32 characters, shown in the player list).",
+   "message_too_long": "The message is too long (max 500).",
+   "not_running": "The server is not running.",
+   "unknown_action": "Unknown action '{action}'."
+  },
+  "queued": "Saved - it is applied when the server starts."
+ },
+ "rcon": {
+  "error": {
+   "auth": "RCON login failed: the admin password does not match. Restart the server so the manager can write the password again.",
+   "bad_command": "Only one single-line command at a time (max 2000 characters).",
+   "confirm_required": "'{command}' can change or delete game data. Please confirm.",
+   "connection": "Cannot reach the server console (RCON). It may still be starting.",
+   "empty": "Please enter a command.",
+   "failed": "The server did not answer the command: {detail}",
+   "not_running": "The server is not running - start it first.",
+   "timeout": "The server did not answer in time. It may still be loading - try again in a moment."
+  }
+ },
+ "schedule": {
+  "error": {
+   "at": "Enter a time like 05:00.",
+   "command": "Enter the command or message (one line).",
+   "countdown": "The warning time must be 0–60 minutes.",
+   "days": "Choose at least one weekday.",
+   "duplicate_id": "Duplicate schedule id.",
+   "every": "The interval must be between 5 minutes and 7 days.",
+   "invalid": "Please check the highlighted schedule.",
+   "kind": "Unknown action.",
+   "label": "The name may have at most 60 characters.",
+   "too_many": "At most 50 schedules per server.",
+   "when": "Choose either a time of day or an interval."
+  },
+  "kind": {
+   "backup": "Backup",
+   "broadcast": "In-game message",
+   "rcon": "RCON command",
+   "restart": "Restart",
+   "start": "Start",
+   "stop": "Stop",
+   "update": "Update check & install"
+  },
+  "result": {
+   "already_running": "Skipped - the server was already running.",
+   "deferred": "Waiting - another action is running.",
+   "error": "Failed: {error}",
+   "missed": "Missed - the manager was not running at that time.",
+   "not_running": "Skipped - the server was not running.",
+   "players_online": "Skipped - players were online.",
+   "started": "Started.",
+   "update_instead": "Restart combined with the pending update."
+  }
+ },
+ "toast": {
+  "autoupdate": {
+   "ask": "Server update available - start it under Updates whenever it suits you.",
+   "backoff": "The automatic update failed. The manager will try again in {hours} h - see the update history.",
+   "deferred": "Server update found - it will be installed with the scheduled restart at {at}.",
+   "mods": "Mod update found - restarting with a {n} min countdown.",
+   "mods_deferred": "Mod update found - applied at the scheduled restart at {at}.",
+   "starting": "Server update found - starting the update with a countdown.",
+   "wait_empty": "Server update found - it will be installed as soon as nobody is online."
+  },
+  "backup": {
+   "deleted": "Backup deleted.",
+   "done": "Backup created ({size_mb} MB).",
+   "failed": "Backup failed: {error}",
+   "low_disk": "Low disk space on the backup drive: {free_gb} GB free.",
+   "restore_failed": "Restore failed - nothing was lost: {error}",
+   "restored": "Backup restored. Your previous world was saved as a protected backup.",
+   "unconfirmed": "Backup created, but the server did not confirm the save - it contains the last saved state."
+  },
+  "watchdog": {
+   "crash": "The server crashed. Restarting in {seconds} s.",
+   "crash_no_restart": "The server crashed. Automatic restart is switched off.",
+   "diagnosis": "Likely cause: {title}",
+   "hang": "The server stopped responding and was restarted.",
+   "restart_failed": "The automatic restart failed: {error}",
+   "resumed": "Watchdog resumed.",
+   "suspended": "The server crashed {n} times in {window} minutes. Automatic restarts are paused to protect your world. Check the crash explanation, then press 'Resume watchdog'.",
+   "suspended_mods": "The server keeps crashing while starting. A mod is the most likely cause - use 'Find the broken mod'."
+  }
+ },
+ "watchdog": {
+  "reason": {
+   "crashloop": "Paused after {n} crashes in {window} minutes.",
+   "mod_bisect": "Paused while the manager searches for a broken mod.",
+   "user": "Paused by you."
+  },
+  "state": {
+   "crashed": "Crashed",
+   "disabled": "Switched off",
+   "paused": "Paused",
+   "running": "Watching",
+   "starting": "Waiting for the server to come online",
+   "stopped": "Not watching (server stopped)",
+   "suspended": "Paused (crash loop)",
+   "waiting_restart": "Restart pending"
+  }
+ }
+}

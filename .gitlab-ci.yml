@@ -1,0 +1,102 @@
+# SpawnItems ARK Server Studio - GitLab CI
+#   test    : lint (ruff, rules in pyproject.toml) + unit tests on Python 3.12/3.13/3.14 + release-tool tests +
+#             simulated self-test of the app (every push / merge request)
+#   build   : Windows exe + release ZIP on GitLab's hosted Windows runner via pkg\build.bat (automatic for version tags,
+#             a manual button on other pipelines - Windows runner minutes are expensive; the ZIP is kept 30 days)
+#   sign    : SignPath (free for open source, certificate "SignPath Foundation") - only for version tags, after approval
+#   release : GitLab release from CI - manual button on version tags (as long as releases are made with
+#             Release_OneClick.bat, the release already exists and this job is simply not started)
+# Nothing here needs a password in the repo: SIGNPATH_ORGANIZATION_ID, SIGNPATH_API_TOKEN and SIGNPATH_GITLAB_ACCESS_TOKEN
+# are masked + protected CI/CD variables (Settings -> CI/CD -> Variables).
+
+stages: [test, build, sign, release]
+
+lint:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - python -m pip install --quiet "ruff>=0.6,<1"
+    - ruff check .                      # rules in pyproject.toml
+
+unit_tests:
+  stage: test
+  image: python:${PY}-slim
+  parallel:
+    matrix:
+      - PY: ["3.12", "3.13", "3.14"]
+  variables:
+    PYTHONDONTWRITEBYTECODE: "1"
+  script:
+    - python -m compileall -q app tools tests pkg/appinfo.py
+    - python tests/run_all.py
+    - python -m unittest tools/test_release_oneclick.py
+    # whole app against a simulated ARK server + SteamCMD (stdlib only, no window): must exit 0
+    - python -m app --selftest --sim
+
+build_windows:
+  stage: build
+  tags: [saas-windows-medium-amd64]
+  timeout: 1h
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/'
+    - when: manual
+      allow_failure: true
+  variables:
+    CI: "true"
+  script:
+    # Python 3.12 like the pinned build requirements (hashes for 3.12-3.14); the runner image ships another version
+    - choco install python312 -y --no-progress
+    - $env:Path = "C:\Python312;C:\Python312\Scripts;" + $env:Path
+    - $env:PYTHON = "C:\Python312\python.exe"
+    - python --version
+    # a version tag must match app/__init__.py __version__ (the release ZIP is named after it)
+    - $ver = 'v' + (Select-String -Path app\__init__.py -Pattern '^__version__\s*=\s*.v?([0-9][0-9A-Za-z.\-]*).').Matches[0].Groups[1].Value
+    - if ($env:CI_COMMIT_TAG -and $env:CI_COMMIT_TAG -ne $ver) { throw "tag $env:CI_COMMIT_TAG does not match __version__ $ver" }
+    # pkg\build.bat: venv + hash-pinned PyInstaller, tests, exe, --selftest, release\<Name>-<ver>-windows.zip + SHA256SUMS
+    - cmd /c "pkg\build.bat nopause < NUL"
+    - if ($LASTEXITCODE -ne 0) { throw "pkg\build.bat failed" }
+    - if (-not (Test-Path dist\ARK_Server_Studio\ARK_Server_Studio.exe)) { throw "ARK_Server_Studio.exe was not built" }
+    - $zip = "release\ARK-Server-Studio-$ver-windows.zip"
+    - if (-not (Test-Path $zip)) { throw "$zip missing" }
+    - Get-Content release\SHA256SUMS.txt
+    - New-Item -ItemType Directory -Force out | Out-Null
+    - Copy-Item $zip out\package.zip
+    - Copy-Item release\SHA256SUMS.txt out\SHA256SUMS.txt
+  artifacts:
+    name: "ARK-Server-Studio-$CI_COMMIT_REF_NAME-windows-unsigned"
+    paths: [out/package.zip, out/SHA256SUMS.txt]
+    expire_in: 30 days
+
+# --- signing: enable after SignPath approved the project (remove the leading "#" of the next 9 lines) ---
+#include:
+#  - component: gitlab.com/signpath/components/submit-signing-request@1.0.0
+#    inputs:
+#      organization_id: $SIGNPATH_ORGANIZATION_ID
+#      project_slug: ark-server-studio
+#      signing_policy_slug: release-signing
+#      artifact_configuration_slug: windows-zip
+#      gitlab_artifact_job_name: build_windows
+#      gitlab_artifact_path: out/package.zip
+#      output_artifact_path: out/package-signed.zip
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/'
+      when: manual
+  needs: [build_windows]
+  script:
+    - echo "Release $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: "SpawnItems ARK Server Studio $CI_COMMIT_TAG"
+    description: "./docs/release_notes/RELEASE_NOTES_$CI_COMMIT_TAG.md"
+    assets:
+      links:
+        - name: "ARK-Server-Studio-$CI_COMMIT_TAG-windows.zip"
+          url: "$CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_TAG/raw/out/package.zip?job=build_windows"
+          link_type: package
+        - name: "SHA256SUMS.txt"
+          url: "$CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_TAG/raw/out/SHA256SUMS.txt?job=build_windows"
+          link_type: other

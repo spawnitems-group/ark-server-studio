@@ -1,0 +1,2117 @@
+{
+ "version": 1,
+ "source": "ark.wiki.gg Table of Incubation/Gestation Breeding (fetched 2026-12-15)",
+ "model": "interval = 28800 s x BabyCuddleIntervalMultiplier; maturation = maturation_s / BabyMatureSpeedMultiplier; incubation/gestation = incubation_s / EggHatchSpeedMultiplier; mating cooldown = mating_interval_s x MatingIntervalMultiplier",
+ "popular": [
+  "rex",
+  "giganotosaurus",
+  "argentavis",
+  "wyvern",
+  "raptor",
+  "dodo",
+  "ankylosaurus",
+  "therizinosaur",
+  "quetzal",
+  "shadowmane",
+  "carcharodontosaurus",
+  "rock_drake",
+  "yutyrannus",
+  "parasaur",
+  "pteranodon",
+  "direwolf",
+  "mammoth",
+  "basilosaurus"
+ ],
+ "species": [
+  {
+   "id": "achatina",
+   "name_en": "Achatina",
+   "name_de": "Achatina",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "allosaurus",
+   "name_en": "Allosaurus",
+   "name_de": "Allosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "amargasaurus",
+   "name_en": "Amargasaurus",
+   "name_de": "Amargasaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "andrewsarchus",
+   "name_en": "Andrewsarchus",
+   "name_de": "Andrewsarchus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 17820,
+   "maturation_s": 208320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "anglerfish",
+   "name_en": "Anglerfish",
+   "name_de": "Anglerfish",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "ankylosaurus",
+   "name_en": "Ankylosaurus",
+   "name_de": "Ankylosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 9420,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 6
+  },
+  {
+   "id": "araneo",
+   "name_en": "Araneo",
+   "name_de": "Araneo",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5100,
+   "maturation_s": 90060,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "archaeopteryx",
+   "name_en": "Archaeopteryx",
+   "name_de": "Archaeopteryx",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 9420,
+   "maturation_s": 55500,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "argentavis",
+   "name_en": "Argentavis",
+   "name_de": "Argentavis",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 10560,
+   "maturation_s": 196020,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 2
+  },
+  {
+   "id": "arthropluera",
+   "name_en": "Arthropluera",
+   "name_de": "Arthropluera",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 8940,
+   "maturation_s": 185160,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "astrodelphis",
+   "name_en": "Astrodelphis",
+   "name_de": "Astrodelphis",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 196020,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "baryonyx",
+   "name_en": "Baryonyx",
+   "name_de": "Baryonyx",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 7140,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "basilosaurus",
+   "name_en": "Basilosaurus",
+   "name_de": "Basilosaurus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 416640,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 17
+  },
+  {
+   "id": "beelzebufo",
+   "name_en": "Beelzebufo",
+   "name_de": "Beelzebufo",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "bloodstalker",
+   "name_en": "Bloodstalker",
+   "name_de": "Bloodstalker",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 10560,
+   "maturation_s": 196020,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "brontosaurus",
+   "name_en": "Brontosaurus",
+   "name_de": "Brontosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "bulbdog",
+   "name_en": "Bulbdog",
+   "name_de": "Bulbdog",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 15000,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "carbonemys",
+   "name_en": "Carbonemys",
+   "name_de": "Carbonemys",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 4440,
+   "maturation_s": 83280,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "carcharodontosaurus",
+   "name_en": "Carcharodontosaurus",
+   "name_de": "Carcharodontosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 179940,
+   "maturation_s": 878340,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 10
+  },
+  {
+   "id": "carnotaurus",
+   "name_en": "Carnotaurus",
+   "name_de": "Carnotaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "castoroides",
+   "name_en": "Castoroides",
+   "name_de": "Castoroides",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 222180,
+   "mating_interval_s": [
+    64800,
+    142800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "chalicotherium",
+   "name_en": "Chalicotherium",
+   "name_de": "Chalicotherium",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 296280,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "compy",
+   "name_en": "Compy",
+   "name_de": "Compy",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 2940,
+   "maturation_s": 75720,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "crystal_wyvern",
+   "name_en": "Crystal Wyvern",
+   "name_de": "Kristall-Wyvern",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "daeodon",
+   "name_en": "Daeodon",
+   "name_de": "Daeodon",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "deinonychus",
+   "name_en": "Deinonychus",
+   "name_de": "Deinonychus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "desmodus",
+   "name_en": "Desmodus",
+   "name_de": "Desmodus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 256380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "dilophosaur",
+   "name_en": "Dilophosaur",
+   "name_de": "Dilophosaur",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 4080,
+   "maturation_s": 75720,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "dimetrodon",
+   "name_en": "Dimetrodon",
+   "name_de": "Dimetrodon",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 8940,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "dimorphodon",
+   "name_en": "Dimorphodon",
+   "name_de": "Dimorphodon",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 4860,
+   "maturation_s": 90060,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "dinopithecus",
+   "name_en": "Dinopithecus",
+   "name_de": "Dinopithecus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 35700,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "diplocaulus",
+   "name_en": "Diplocaulus",
+   "name_de": "Diplocaulus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "diplodocus",
+   "name_en": "Diplodocus",
+   "name_de": "Diplodocus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "dire_bear",
+   "name_en": "Dire Bear",
+   "name_de": "Dire Bear",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 14280,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "direwolf",
+   "name_en": "Direwolf",
+   "name_de": "Direwolf",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 15000,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 15
+  },
+  {
+   "id": "dodo",
+   "name_en": "Dodo",
+   "name_de": "Dodo",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 2940,
+   "maturation_s": 55500,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 5
+  },
+  {
+   "id": "doedicurus",
+   "name_en": "Doedicurus",
+   "name_de": "Doedicurus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 17820,
+   "maturation_s": 208320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "dunkleosteus",
+   "name_en": "Dunkleosteus",
+   "name_de": "Dunkleosteus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 296280,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "electrophorus",
+   "name_en": "Electrophorus",
+   "name_de": "Electrophorus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "equus",
+   "name_en": "Equus",
+   "name_de": "Equus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "featherlight",
+   "name_en": "Featherlight",
+   "name_de": "Featherlight",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "ferox",
+   "name_en": "Ferox",
+   "name_de": "Ferox",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 35700,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "fjordhawk",
+   "name_en": "Fjordhawk",
+   "name_de": "Fjordhawk",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "gacha",
+   "name_en": "Gacha",
+   "name_de": "Gacha",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 416640,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "gallimimus",
+   "name_en": "Gallimimus",
+   "name_de": "Gallimimus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5100,
+   "maturation_s": 95220,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "gasbags",
+   "name_en": "Gasbags",
+   "name_de": "Gasbags",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "giganotosaurus",
+   "name_en": "Giganotosaurus",
+   "name_de": "Giganotosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 179940,
+   "maturation_s": 878340,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 1
+  },
+  {
+   "id": "gigantopithecus",
+   "name_en": "Gigantopithecus",
+   "name_de": "Gigantopithecus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 23760,
+   "maturation_s": 277740,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "glowtail",
+   "name_en": "Glowtail",
+   "name_de": "Glowtail",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 8940,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "hesperornis",
+   "name_en": "Hesperornis",
+   "name_de": "Hesperornis",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5400,
+   "maturation_s": 100980,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "hyaenodon",
+   "name_en": "Hyaenodon",
+   "name_de": "Hyaenodon",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 14280,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "ichthyornis",
+   "name_en": "Ichthyornis",
+   "name_de": "Ichthyornis",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "ichthyosaurus",
+   "name_en": "Ichthyosaurus",
+   "name_de": "Ichthyosaurus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 208320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "iguanodon",
+   "name_en": "Iguanodon",
+   "name_de": "Iguanodon",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5100,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "jerboa",
+   "name_en": "Jerboa",
+   "name_de": "Jerboa",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 9480,
+   "maturation_s": 75720,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "kairuku",
+   "name_en": "Kairuku",
+   "name_de": "Kairuku",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5400,
+   "maturation_s": 100980,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "kaprosuchus",
+   "name_en": "Kaprosuchus",
+   "name_de": "Kaprosuchus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 7140,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "kentrosaurus",
+   "name_en": "Kentrosaurus",
+   "name_de": "Kentrosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 9960,
+   "maturation_s": 185160,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "lymantria",
+   "name_en": "Lymantria",
+   "name_de": "Lymantria",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5400,
+   "maturation_s": 111060,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "lystrosaurus",
+   "name_en": "Lystrosaurus",
+   "name_de": "Lystrosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 2940,
+   "maturation_s": 55500,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "maewing",
+   "name_en": "Maewing",
+   "name_de": "Maewing",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5100,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    129600,
+    345600
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "magmasaur",
+   "name_en": "Magmasaur",
+   "name_de": "Magmasaur",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 666660,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "mammoth",
+   "name_en": "Mammoth",
+   "name_de": "Mammut",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 296280,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 16
+  },
+  {
+   "id": "managarmr",
+   "name_en": "Managarmr",
+   "name_de": "Managarmr",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 14280,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "manta",
+   "name_en": "Manta",
+   "name_de": "Manta",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "mantis",
+   "name_en": "Mantis",
+   "name_de": "Mantis",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 9960,
+   "maturation_s": 196020,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "megachelon",
+   "name_en": "Megachelon",
+   "name_de": "Megachelon",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "megalania",
+   "name_en": "Megalania",
+   "name_de": "Megalania",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 7140,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "megaloceros",
+   "name_en": "Megaloceros",
+   "name_de": "Megaloceros",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 21960,
+   "maturation_s": 256380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "megalodon",
+   "name_en": "Megalodon",
+   "name_de": "Megalodon",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 21960,
+   "maturation_s": 256380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "megalosaurus",
+   "name_en": "Megalosaurus",
+   "name_de": "Megalosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "megatherium",
+   "name_en": "Megatherium",
+   "name_de": "Megatherium",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "mesopithecus",
+   "name_en": "Mesopithecus",
+   "name_de": "Mesopithecus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 9480,
+   "maturation_s": 111060,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "microraptor",
+   "name_en": "Microraptor",
+   "name_de": "Microraptor",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5100,
+   "maturation_s": 196020,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "morellatops",
+   "name_en": "Morellatops",
+   "name_de": "Morellatops",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 8940,
+   "maturation_s": 111060,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "mosasaurus",
+   "name_en": "Mosasaurus",
+   "name_de": "Mosasaurus",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 666660,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "moschops",
+   "name_en": "Moschops",
+   "name_de": "Moschops",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 9420,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "onyc",
+   "name_en": "Onyc",
+   "name_de": "Onyc",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 14280,
+   "maturation_s": 100980,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "otter",
+   "name_en": "Otter",
+   "name_de": "Otter",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 75720,
+   "mating_interval_s": [
+    64800,
+    142800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "oviraptor",
+   "name_en": "Oviraptor",
+   "name_de": "Oviraptor",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 4080,
+   "maturation_s": 75720,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "ovis",
+   "name_en": "Ovis",
+   "name_de": "Ovis",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 15000,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "pachy",
+   "name_en": "Pachy",
+   "name_de": "Pachy",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5100,
+   "maturation_s": 95220,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "pachyrhinosaurus",
+   "name_en": "Pachyrhinosaurus",
+   "name_de": "Pachyrhinosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 8940,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "paraceratherium",
+   "name_en": "Paraceratherium",
+   "name_de": "Paraceratherium",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "parasaur",
+   "name_en": "Parasaur",
+   "name_de": "Parasaur",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5100,
+   "maturation_s": 95220,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 13
+  },
+  {
+   "id": "pegomastax",
+   "name_en": "Pegomastax",
+   "name_de": "Pegomastax",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 4080,
+   "maturation_s": 111060,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "pelagornis",
+   "name_en": "Pelagornis",
+   "name_de": "Pelagornis",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "phiomia",
+   "name_en": "Phiomia",
+   "name_de": "Phiomia",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 35700,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "plesiosaur",
+   "name_en": "Plesiosaur",
+   "name_de": "Plesiosaur",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 416640,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "procoptodon",
+   "name_en": "Procoptodon",
+   "name_de": "Procoptodon",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 14280,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "pteranodon",
+   "name_en": "Pteranodon",
+   "name_de": "Pteranodon",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 14
+  },
+  {
+   "id": "pulmonoscorpius",
+   "name_en": "Pulmonoscorpius",
+   "name_de": "Pulmonoscorpius",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 7140,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "purlovia",
+   "name_en": "Purlovia",
+   "name_de": "Purlovia",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 15000,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "quetzal",
+   "name_en": "Quetzal",
+   "name_de": "Quetzal",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 59940,
+   "maturation_s": 476160,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 8
+  },
+  {
+   "id": "raptor",
+   "name_en": "Raptor",
+   "name_de": "Raptor",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 7140,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 4
+  },
+  {
+   "id": "ravager",
+   "name_en": "Ravager",
+   "name_de": "Ravager",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 15000,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "reaper_king",
+   "name_en": "Reaper King",
+   "name_de": "Reaper King",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 43200,
+   "maturation_s": 277740,
+   "mating_interval_s": null,
+   "tameable": true,
+   "breedable": false,
+   "popular": null
+  },
+  {
+   "id": "rex",
+   "name_en": "Rex",
+   "name_de": "Rex",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 0
+  },
+  {
+   "id": "rhyniognatha",
+   "name_en": "Rhyniognatha",
+   "name_de": "Rhyniognatha",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 666660,
+   "mating_interval_s": null,
+   "tameable": true,
+   "breedable": false,
+   "popular": null
+  },
+  {
+   "id": "rock_drake",
+   "name_en": "Rock Drake",
+   "name_de": "Rock Drake",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 22440,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 11
+  },
+  {
+   "id": "roll_rat",
+   "name_en": "Roll Rat",
+   "name_de": "Roll Rat",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 17820,
+   "maturation_s": 208320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "sabertooth",
+   "name_en": "Sabertooth",
+   "name_de": "Säbelzahnkatze",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 15000,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "sarco",
+   "name_en": "Sarco",
+   "name_de": "Sarco",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 8940,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "shadowmane",
+   "name_en": "Shadowmane",
+   "name_de": "Shadowmane",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 8580,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 9
+  },
+  {
+   "id": "shinehorn",
+   "name_en": "Shinehorn",
+   "name_de": "Shinehorn",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 15000,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "sinomacrops",
+   "name_en": "Sinomacrops",
+   "name_de": "Sinomacrops",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 9420,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "snow_owl",
+   "name_en": "Snow Owl",
+   "name_de": "Schneeeule",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 10560,
+   "maturation_s": 196020,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "spino",
+   "name_en": "Spino",
+   "name_de": "Spino",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 13800,
+   "maturation_s": 256380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "stegosaurus",
+   "name_en": "Stegosaurus",
+   "name_de": "Stegosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 9960,
+   "maturation_s": 185160,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "tapejara",
+   "name_en": "Tapejara",
+   "name_de": "Tapejara",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 196020,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "tek_parasaur",
+   "name_en": "Tek Parasaur",
+   "name_de": "Tek-Parasaur",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5100,
+   "maturation_s": 95220,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "tek_quetzal",
+   "name_en": "Tek Quetzal",
+   "name_de": "Tek-Quetzal",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 59940,
+   "maturation_s": 476160,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "tek_raptor",
+   "name_en": "Tek Raptor",
+   "name_de": "Tek-Raptor",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 7140,
+   "maturation_s": 133320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "tek_rex",
+   "name_en": "Tek Rex",
+   "name_de": "Tek-Rex",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "tek_stegosaurus",
+   "name_en": "Tek Stegosaurus",
+   "name_de": "Tek-Stegosaurus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 9960,
+   "maturation_s": 185160,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "tek_triceratops",
+   "name_en": "Tek Triceratops",
+   "name_de": "Tek-Triceratops",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 8940,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "terror_bird",
+   "name_en": "Terror Bird",
+   "name_de": "Terrorvogel",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 7140,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "therizinosaur",
+   "name_en": "Therizinosaur",
+   "name_de": "Therizinosaur",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 416640,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 7
+  },
+  {
+   "id": "thorny_dragon",
+   "name_en": "Thorny Dragon",
+   "name_de": "Thorny Dragon",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 8940,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "thylacoleo",
+   "name_en": "Thylacoleo",
+   "name_de": "Thylacoleo",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 15000,
+   "maturation_s": 175380,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "triceratops",
+   "name_en": "Triceratops",
+   "name_de": "Triceratops",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 8940,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "troodon",
+   "name_en": "Troodon",
+   "name_de": "Troodon",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 4080,
+   "maturation_s": 75720,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "tropeognathus",
+   "name_en": "Tropeognathus",
+   "name_de": "Tropeognathus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 5940,
+   "maturation_s": 196020,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "tusoteuthis",
+   "name_en": "Tusoteuthis",
+   "name_de": "Tusoteuthis",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 666660,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "unicorn",
+   "name_en": "Unicorn",
+   "name_de": "Unicorn",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 28560,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "velonasaur",
+   "name_en": "Velonasaur",
+   "name_de": "Velonasaur",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 4080,
+   "maturation_s": 166620,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "voidwyrm",
+   "name_en": "Voidwyrm",
+   "name_de": "Voidwyrm",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "vulture",
+   "name_en": "Vulture",
+   "name_de": "Vulture",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 4860,
+   "maturation_s": 90060,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "woolly_rhino",
+   "name_en": "Woolly Rhino",
+   "name_de": "Wollnashorn",
+   "kind": "gest",
+   "is_egg": false,
+   "incubation_s": 14280,
+   "maturation_s": 208320,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": null
+  },
+  {
+   "id": "wyvern",
+   "name_en": "Wyvern",
+   "name_de": "Wyvern",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 333300,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 3
+  },
+  {
+   "id": "yutyrannus",
+   "name_en": "Yutyrannus",
+   "name_de": "Yutyrannus",
+   "kind": "egg",
+   "is_egg": true,
+   "incubation_s": 17940,
+   "maturation_s": 666660,
+   "mating_interval_s": [
+    64800,
+    172800
+   ],
+   "tameable": true,
+   "breedable": true,
+   "popular": 12
+  }
+ ]
+}

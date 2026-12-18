@@ -1,0 +1,21 @@
+# Normalize text files; Windows scripts MUST keep CRLF (cmd.exe can misparse
+# labels/goto in LF-only batch files).
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.py text eol=lf
+*.spec text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.svg text eol=lf
+
+# Binary assets
+*.webp binary
+*.png binary
+*.ico binary
+*.zip binary
+
+# INI test fixtures are byte-exact (UTF-16, BOM, CRLF round-trip tests) - never convert
+*.ini -text

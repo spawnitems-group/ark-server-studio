@@ -1,0 +1,80 @@
+{
+ "logs": {
+  "boxLabel": "Log-Zeilen, neueste zuerst",
+  "copied": "Log kopiert – Passwörter wurden entfernt",
+  "copy": "Für Support kopieren",
+  "dismiss": "Ausblenden",
+  "empty": {
+   "clear": "Filter zurücksetzen",
+   "filterText": "Versuch ein kürzeres Wort oder schalte die Stufen-Filter wieder ein.",
+   "filterTitle": "Keine Zeile passt",
+   "gameStopped": "Das Spiel-Log wird geschrieben, solange der Server läuft. Starte ihn und die Zeilen erscheinen hier live.",
+   "text": "Neue Zeilen erscheinen hier live.",
+   "title": "Noch keine Log-Zeilen"
+  },
+  "evidence": {
+   "one": "Log-Zeile zeigen",
+   "other": "{n} Log-Zeilen zeigen"
+  },
+  "explain": "Probleme erklären",
+  "explainLine": "Diese Zeile erklären",
+  "explainNone": "Nichts, was wir kennen",
+  "explainShort": "Erklären",
+  "explainTitle": "Was das bedeutet",
+  "file": {
+   "game": "ShooterGame.log",
+   "manager": "manager.log",
+   "stdout": "Server-Ausgabe"
+  },
+  "fixDone": "Erledigt – behoben.",
+  "fixFailed": "Das hat nicht geklappt.",
+  "fixIt": "Beheben",
+  "fixRunning": "Wird behoben…",
+  "lead": "Alles, was Server und Manager aufschreiben. Probleme, die wir erkennen, erklären wir in klaren Worten.",
+  "level": {
+   "error": "Fehler",
+   "info": "Info",
+   "warn": "Warnungen"
+  },
+  "levels": "Stufen anzeigen",
+  "live": "Live",
+  "lv": {
+   "error": "FEHLER",
+   "info": "INFO",
+   "warn": "WARN"
+  },
+  "newLines": {
+   "one": "1 neue Zeile – anzeigen",
+   "other": "{n} neue Zeilen – anzeigen"
+  },
+  "newestFirst": "neueste zuerst",
+  "noFindings": "Im aktuellen Log und in den Absturzberichten wurden keine bekannten Probleme gefunden.",
+  "open": {
+   "backups": "Backups öffnen",
+   "doctor": "Doktor öffnen",
+   "mods": "Mods öffnen",
+   "settings": "Einstellungen öffnen",
+   "updates": "Updates öffnen"
+  },
+  "openPage": "Öffnen",
+  "recognised": "Wir haben ein bekanntes Problem erkannt: {title}",
+  "reportHead": "ARK Server Studio Log-Auszug",
+  "runDoctor": "Doktor starten",
+  "search": "Log durchsuchen",
+  "showing": "zeigt {shown} von {total} Zeilen",
+  "source": "Log-Quelle",
+  "src": {
+   "game": "ARK-Server",
+   "manager": "Manager",
+   "stdout": "Server-Ausgabe"
+  },
+  "srcHelp": {
+   "game": "ShooterGame.log – was der Spielserver schreibt",
+   "manager": "Was diese App getan hat (Starts, Backups, Updates…)",
+   "stdout": "Rohe Konsolenausgabe des Server-Prozesses"
+  },
+  "title": "Protokolle",
+  "unknownLine": "Diese Meldung kennen wir noch nicht. Oft ist sie harmlos. Wenn etwas nicht klappt, prüft der Doktor die üblichen Ursachen – oder kopier das Log für den Support.",
+  "whatToDo": "Was du tun kannst:"
+ }
+}

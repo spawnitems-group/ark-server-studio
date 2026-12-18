@@ -1,0 +1,187 @@
+{
+ "cluster": {
+  "act": {
+   "restart_all": "Alle neu starten",
+   "start_all": "Alle starten",
+   "stop_all": "Alle stoppen",
+   "update_all": "Alle aktualisieren"
+  },
+  "add": "Hinzufügen",
+  "addExisting": "Vorhandenen Server hinzufügen",
+  "addExistingPh": "Server wählen…",
+  "addMap": "Neue Karte hinzufügen",
+  "addMapBtn": "Karte hinzufügen",
+  "addMapTitle": "Karte zu {name} hinzufügen",
+  "advHelp": "Hoch- und Herunterladen getrennt erlauben und festlegen, wie lange Uploads aufbewahrt werden.",
+  "advanced": "Feineinstellung (für Profis)",
+  "confirm": {
+   "order": "Reihenfolge: {order}",
+   "restart_all": {
+    "one": "1 Server wird gespeichert und neu gestartet ({players} Spieler online).",
+    "other": "{n} Server werden gespeichert und nacheinander neu gestartet ({players} Spieler online)."
+   },
+   "restart_allTitle": "Alle Server von {name} neu starten?",
+   "stop_all": {
+    "one": "1 Server wird gespeichert und gestoppt ({players} Spieler online).",
+    "other": "{n} Server werden gespeichert und gestoppt ({players} Spieler online)."
+   },
+   "stop_allTitle": "Alle Server von {name} stoppen?",
+   "update_all": {
+    "one": "Der Server wird gesichert, aktualisiert und wieder gestartet ({players} Spieler online).",
+    "other": "Alle {n} Server werden gesichert, aktualisiert und der Reihe nach wieder gestartet ({players} Spieler online)."
+   },
+   "update_allTitle": "Alle Server von {name} aktualisieren?",
+   "warn": "Spieler vorher warnen"
+  },
+  "copyX": "{what} kopieren",
+  "create": "Cluster erstellen",
+  "del": {
+   "body": {
+    "one": "Der Server bleibt samt Welt erhalten – er gehört nur keinem Cluster mehr an. Hochgeladene Charaktere, Dinos und Items im Transfer-Ordner bleiben auf der Festplatte.",
+    "other": "Alle {n} Server bleiben samt Welten erhalten – sie sind nur nicht mehr verbunden. Hochgeladene Charaktere, Dinos und Items im Transfer-Ordner bleiben auf der Festplatte."
+   },
+   "check": "Spieler können dann nicht mehr zwischen diesen Karten reisen",
+   "confirm": "Cluster löschen",
+   "title": "Cluster „{name}“ löschen?"
+  },
+  "delete": "Cluster löschen…",
+  "dir": "Gemeinsamer Transfer-Ordner",
+  "dirDefault": "Wird automatisch gewählt",
+  "dirHelp": "Hier liegen hochgeladene Charaktere, Dinos und Items.",
+  "empty": {
+   "text": "Ein Cluster verbindet mehrere Karten. Gemeinsame ID, Transfer-Ordner und Ports richten wir für dich ein.",
+   "title": "Noch kein Cluster"
+  },
+  "ex": {
+   "maps": "Mehrere Karten",
+   "mapsText": "z. B. The Island + Scorched Earth – jede behält ihre eigene Welt.",
+   "safe": "Du bestimmst, was reisen darf",
+   "safeText": "Charaktere, Dinos und Items lassen sich einzeln erlauben oder sperren.",
+   "travel": "Reisen mit deinem Kram",
+   "travelText": "Spieler laden an einem Obelisken oder Terminal hoch und auf der anderen Karte wieder herunter."
+  },
+  "exp": {
+   "chars": "Hochgeladene Charaktere behalten (Stunden)",
+   "dinos": "Hochgeladene Dinos behalten (Stunden)",
+   "items": "Hochgeladene Items behalten (Stunden)"
+  },
+  "hoursHelp": "0 = unbegrenzt",
+  "id": "Cluster-ID",
+  "idHelp": "Gleiche ID = Spieler können zwischen diesen Servern reisen.",
+  "inst": {
+   "explain": "Jede Karte behält immer ihre eigene Welt und ihren eigenen Spielstand – egal, was du wählst.",
+   "label": "Server-Dateien für neue Karten",
+   "own": "Eigene Installation pro Karte",
+   "ownDesc": "Jede Karte bekommt eine eigene Kopie (je ~15 GB) und kann andere Einstellungen haben.",
+   "recommended": "Empfohlen",
+   "shared": "Vorhandene Installation mitnutzen",
+   "sharedDesc": "Nutzt „{name}“. Spart ~15 GB Speicher und wird nur einmal aktualisiert. Einstellungen (Raten usw.) werden geteilt."
+  },
+  "lead": "Betreib mehrere Karten und lass Spieler mit Charakter, Dinos und Items zwischen ihnen reisen.",
+  "linked": {
+   "one": "1 Server verbunden",
+   "other": "{n} Server verbunden"
+  },
+  "max": {
+   "dinos": "Max. hochgeladene Dinos pro Spieler",
+   "items": "Max. hochgeladene Items pro Spieler"
+  },
+  "members": "Server in diesem Cluster",
+  "menu": "Weitere Aktionen für {name}",
+  "noMembers": "Noch kein Server in diesem Cluster.",
+  "orderHint": "Die Server starten nacheinander im Abstand von {s} s, damit dein PC nicht überlastet wird.",
+  "ownInstalls": {
+   "one": "1 Installation",
+   "other": "{n} Installationen"
+  },
+  "paid": "Kostenpflichtiger DLC",
+  "ramHint": {
+   "one": "Jeder Server braucht etwa {gb} GB RAM. Mit {total} GB läuft bequem 1 Karte gleichzeitig.",
+   "other": "Jeder Server braucht etwa {gb} GB RAM. Mit {total} GB laufen bequem {n} Karten gleichzeitig."
+  },
+  "ramHintGeneric": "Jeder Server braucht etwa {gb} GB RAM – plane die Größe deines Clusters passend zu deinem PC.",
+  "removeMember": "{name} aus dem Cluster entfernen",
+  "rename": "Umbenennen",
+  "rm": {
+   "body": "Server und Welt bleiben erhalten. Nach dem nächsten Neustart können Spieler nicht mehr dorthin oder von dort reisen.",
+   "confirm": "Aus dem Cluster entfernen",
+   "title": "{name} aus dem Cluster entfernen?"
+  },
+  "rule": {
+   "dinos": "Dinos dürfen reisen",
+   "items": "Items dürfen reisen",
+   "survivors": "Charaktere dürfen reisen"
+  },
+  "ruleHelp": {
+   "dinos": "Gezähmte Kreaturen können hoch- und heruntergeladen werden.",
+   "items": "Items, Ressourcen und Ausrüstung können hoch- und heruntergeladen werden.",
+   "survivors": "Spieler nehmen ihren Überlebenden samt Level und Engrammen auf eine andere Karte mit."
+  },
+  "rules": "Was darf reisen?",
+  "rulesHint": "Gilt für alle Server dieses Clusters nach ihrem nächsten Neustart.",
+  "runningN": "{n}/{total} laufen",
+  "sep": {
+   "down": {
+    "dinos": "Dinos dürfen heruntergeladen werden",
+    "items": "Items dürfen heruntergeladen werden",
+    "survivors": "Charaktere dürfen heruntergeladen werden"
+   },
+   "up": {
+    "dinos": "Dinos dürfen hochgeladen werden",
+    "items": "Items dürfen hochgeladen werden",
+    "survivors": "Charaktere dürfen hochgeladen werden"
+   }
+  },
+  "sharedInstall": "teilen sich eine Installation",
+  "title": "Cluster",
+  "toast": {
+   "added": "Server zum Cluster hinzugefügt",
+   "created": "Cluster „{name}“ erstellt",
+   "createdText": "Starte die Server neu, damit Spieler reisen können.",
+   "deleted": "Cluster gelöscht",
+   "done": "Cluster-Aktion abgeschlossen",
+   "failed": "Die Cluster-Aktion ist fehlgeschlagen",
+   "mapAdded": "Karte hinzugefügt – installier und starte sie über ihre Übersicht.",
+   "removed": "Server aus dem Cluster entfernt",
+   "restartHint": "OK",
+   "restart_all": "Alle Server werden neu gestartet…",
+   "rulesSaved": "Reiseregeln gespeichert – aktiv nach dem nächsten Neustart",
+   "start_all": "Alle Server werden nacheinander gestartet…",
+   "stop_all": "Alle Server werden gestoppt…",
+   "update_all": "Alle Server werden aktualisiert…"
+  },
+  "unnamed": "Cluster",
+  "warn": {
+   "mods": "Spieler können gemoddete Items oder Dinos nicht auf eine Karte ohne denselben Mod mitnehmen. Nutze auf allen Servern dieselbe Mod-Liste.",
+   "modsTitle": "Die Mods unterscheiden sich zwischen den Servern",
+   "restart": "Einige Änderungen wirken erst nach dem nächsten Neustart der Server.",
+   "single": "Füge eine zweite Karte hinzu, damit Spieler reisen können."
+  },
+  "wz": {
+   "defaultName": "Mein Cluster",
+   "existing": "Deine vorhandenen Server",
+   "finish": "Cluster erstellen",
+   "intro": "Gib deinem Cluster einen Namen. Spieler sehen ihn nicht – er ist für dich.",
+   "map": "Karte",
+   "name": "Name des Clusters",
+   "nameHelp": "z. B. „Unsere ARK-Welt“",
+   "nameRequired": "Bitte gib einen Namen ein.",
+   "newMaps": "Neue Karten hinzufügen",
+   "newMapsHelp": "Jede neue Karte wird ein eigener Server mit freien Ports.",
+   "noFree": "Alle deine Server sind schon in einem Cluster – füge unten neue Karten hinzu.",
+   "pickMap": "Karte wählen…",
+   "pickOne": "Wähle mindestens einen Server oder eine Karte.",
+   "progress": "Schritte",
+   "rulesIntro": "Was dürfen Spieler auf die anderen Karten mitnehmen? Das kannst du jederzeit ändern.",
+   "s1": "Name",
+   "s2": "Karten",
+   "s3": "Reiseregeln",
+   "serverName": "Servername",
+   "summary": {
+    "one": "„{name}“ verbindet 1 Server.",
+    "other": "„{name}“ verbindet {n} Server. Starte sie danach neu, damit der Cluster wirkt."
+   },
+   "title": "Cluster erstellen"
+  }
+ }
+}

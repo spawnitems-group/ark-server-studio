@@ -1,0 +1,64 @@
+{
+ "doctor": {
+  "allGood": "Everything looks good",
+  "attention": {
+   "one": "1 thing needs your attention",
+   "other": "{n} things need your attention"
+  },
+  "confirmFix": "This changes something on your PC or server.",
+  "consFail": "Some players may not be able to find or join your server until this is fixed.",
+  "consOk": "Friends should be able to find and join your server.",
+  "consWarn": "Your server works, but these points can cause trouble.",
+  "copied": "Report copied – no passwords included",
+  "copy": "Copy report for support",
+  "failed": "The check failed",
+  "fix": "Fix",
+  "fixAllBtn": "Fix now",
+  "fixAllDone": {
+   "one": "1 problem fixed",
+   "other": "{n} problems fixed"
+  },
+  "fixAllTitle": {
+   "one": "Fix 1 problem?",
+   "other": "Fix {n} problems?"
+  },
+  "fixN": {
+   "one": "Fix 1 problem",
+   "other": "Fix {n} problems"
+  },
+  "fixFailed": "Repair failed.",
+  "fixSome": "{ok} of {total} fixes worked",
+  "fixed": "Fixed: {title}",
+  "group": {
+   "ok": "Passed checks",
+   "problems": "Problems",
+   "skip": "Skipped checks"
+  },
+  "lastCheck": "Last full check: {when} · takes about 20 seconds",
+  "lead": "Checks everything that commonly stops friends from finding or joining your server – and fixes it with one click.",
+  "never": "Not checked yet",
+  "neverSub": "Run a check to see whether friends can find and join your server.",
+  "noChecks": "No results",
+  "noChecksText": "The check returned no results. Try again.",
+  "okSummary": {
+   "one": "1 check passed",
+   "other": "{n} checks passed"
+  },
+  "open": "Open",
+  "reportState": "state",
+  "reportTitle": "ARK Server Studio – Doctor report",
+  "run": "Check again",
+  "runNow": "Check my server",
+  "running": "Checking your server…",
+  "runningSub": "Takes about 20 seconds. You can keep using the app.",
+  "status": {
+   "fail": "Problem",
+   "ok": "OK",
+   "skip": "Skipped",
+   "warn": "Warning"
+  },
+  "tech": "Technical names (for experts): {list}",
+  "title": "Doctor",
+  "uacNote": "Windows asks once for permission (admin rights) for some of these."
+ }
+}

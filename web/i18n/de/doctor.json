@@ -1,0 +1,64 @@
+{
+ "doctor": {
+  "allGood": "Alles sieht gut aus",
+  "attention": {
+   "one": "1 Sache braucht deine Aufmerksamkeit",
+   "other": "{n} Dinge brauchen deine Aufmerksamkeit"
+  },
+  "confirmFix": "Das ändert etwas an deinem PC oder Server.",
+  "consFail": "Manche Spieler können deinen Server evtl. nicht finden oder beitreten, bis das behoben ist.",
+  "consOk": "Freunde sollten deinen Server finden und beitreten können.",
+  "consWarn": "Dein Server funktioniert, aber diese Punkte können Ärger machen.",
+  "copied": "Bericht kopiert – ohne Passwörter",
+  "copy": "Bericht für Support kopieren",
+  "failed": "Die Prüfung ist fehlgeschlagen",
+  "fix": "Beheben",
+  "fixAllBtn": "Jetzt beheben",
+  "fixAllDone": {
+   "one": "1 Problem behoben",
+   "other": "{n} Probleme behoben"
+  },
+  "fixAllTitle": {
+   "one": "1 Problem beheben?",
+   "other": "{n} Probleme beheben?"
+  },
+  "fixN": {
+   "one": "1 Problem beheben",
+   "other": "{n} Probleme beheben"
+  },
+  "fixFailed": "Reparatur fehlgeschlagen.",
+  "fixSome": "{ok} von {total} Korrekturen haben geklappt",
+  "fixed": "Behoben: {title}",
+  "group": {
+   "ok": "Bestandene Prüfungen",
+   "problems": "Probleme",
+   "skip": "Übersprungene Prüfungen"
+  },
+  "lastCheck": "Letzte Prüfung: {when} · dauert etwa 20 Sekunden",
+  "lead": "Prüft alles, was Freunde typischerweise daran hindert, deinen Server zu finden oder beizutreten – und behebt es mit einem Klick.",
+  "never": "Noch nicht geprüft",
+  "neverSub": "Starte eine Prüfung, um zu sehen, ob Freunde deinen Server finden und beitreten können.",
+  "noChecks": "Keine Ergebnisse",
+  "noChecksText": "Die Prüfung hat keine Ergebnisse geliefert. Versuch es noch einmal.",
+  "okSummary": {
+   "one": "1 Prüfung bestanden",
+   "other": "{n} Prüfungen bestanden"
+  },
+  "open": "Öffnen",
+  "reportState": "Status",
+  "reportTitle": "ARK Server Studio – Doktor-Bericht",
+  "run": "Erneut prüfen",
+  "runNow": "Server prüfen",
+  "running": "Dein Server wird geprüft…",
+  "runningSub": "Dauert etwa 20 Sekunden. Du kannst die App solange weiter benutzen.",
+  "status": {
+   "fail": "Problem",
+   "ok": "OK",
+   "skip": "Übersprungen",
+   "warn": "Warnung"
+  },
+  "tech": "Technische Namen (für Profis): {list}",
+  "title": "Doktor",
+  "uacNote": "Für manche davon fragt Windows einmal nach Erlaubnis (Adminrechte)."
+ }
+}

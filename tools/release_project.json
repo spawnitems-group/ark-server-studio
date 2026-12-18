@@ -1,0 +1,41 @@
+{
+  "product": "SpawnItems ARK Server Studio",
+  "project": "spawnitems-group/arkserver-studio",
+  "github_repo": "spawnitems-group/ark-server-studio",
+  "package": "ark-server-studio",
+  "tests": [
+    [
+      "{py}",
+      "tests/run_all.py"
+    ],
+    [
+      "{py}",
+      "-m",
+      "unittest",
+      "tools/test_release_oneclick.py"
+    ],
+    [
+      "node",
+      "--test",
+      "tests/frontend/*.test.mjs"
+    ]
+  ],
+  "build": [
+    "pkg\\build.bat",
+    "nopause"
+  ],
+  "build_output": "dist/ARK_Server_Studio/ARK_Server_Studio.exe",
+  "publish": [
+    "Publish_GitLab.bat"
+  ],
+  "zip": "release/ARK-Server-Studio-{ver}-windows.zip",
+  "sums": "release/SHA256SUMS.txt",
+  "notes": "docs/release_notes/RELEASE_NOTES_{ver}.md",
+  "reddit": "",
+  "vt_extra": [],
+  "version_file": "app/__init__.py",
+  "version_regex": "^__version__\\s*=\\s*[\"']([\\w.\\-]+)[\"']",
+  "version_prefix": "v",
+  "require_github": true,
+  "require_scan": true
+}

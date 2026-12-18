@@ -1,0 +1,95 @@
+{
+ "notifications": {
+  "add": "Discord-Webhook hinzufügen",
+  "allServers": "Alle Server",
+  "connected": "Verbunden",
+  "critical": "Kritisch",
+  "del": {
+   "body": "An diesen Discord-Kanal werden keine Nachrichten mehr gesendet.",
+   "confirm": "Webhook löschen",
+   "title": "„{name}“ löschen?"
+  },
+  "discord": "Discord",
+  "ed": {
+   "delete": "Löschen",
+   "editTitle": "Discord-Webhook bearbeiten",
+   "events": "Worüber sollen wir dich informieren?",
+   "howTitle": "Wo finde ich den Link?",
+   "name": "Name",
+   "nameHelp": "Für dich, z. B. der Kanalname.",
+   "newTitle": "Discord-Webhook hinzufügen",
+   "noEvents": "Wähle mindestens ein Ereignis.",
+   "saveTest": "Speichern & testen",
+   "scope": "Für welche Server?",
+   "url": "Webhook-Link",
+   "urlHelp": "Halte ihn geheim – mit diesem Link kann jeder in deinem Kanal posten.",
+   "urlInvalid": "Das ist kein Discord-Webhook-Link. Er beginnt mit https://discord.com/api/webhooks/…",
+   "urlRequired": "Bitte füge den Webhook-Link aus Discord ein."
+  },
+  "editName": "{name} bearbeiten",
+  "empty": {
+   "text": "Sag deiner Community Bescheid, wenn der Server neu startet, abstürzt oder ein Update bekommt – vollautomatisch.",
+   "title": "Noch kein Discord-Kanal"
+  },
+  "enableName": "{name} an/aus",
+  "ev": {
+   "backup": "Backup fertig",
+   "backup_failed": "Backup fehlgeschlagen",
+   "countdown": "Neustart-Warnungen (15/5/1 Min.)",
+   "crash": "Server abgestürzt oder Wächter gibt auf",
+   "player_join": "Spieler beigetreten",
+   "player_leave": "Spieler gegangen",
+   "start": "Server gestartet / online",
+   "stop": "Server gestoppt",
+   "update": "Spiel- oder Mod-Update installiert"
+  },
+  "evHelp": {
+   "backup": "Eine Nachricht pro Backup – kann viele Nachrichten erzeugen.",
+   "backup_failed": "Empfohlen – deine Welt ist evtl. nicht geschützt.",
+   "countdown": "Kann auf vollen Servern viele Nachrichten erzeugen.",
+   "crash": "Empfohlen – damit du schnell reagieren kannst.",
+   "player_join": "Kann auf vollen Servern viele Nachrichten erzeugen.",
+   "player_leave": "Kann auf vollen Servern viele Nachrichten erzeugen.",
+   "start": "„Server ist wieder online“ mit Beitritts-Infos.",
+   "stop": "Geplante oder manuelle Stopps.",
+   "update": "Welche Version installiert wurde."
+  },
+  "howto": "In Discord: Servereinstellungen → Integrationen → Webhooks → Neuer Webhook → Webhook-URL kopieren und hier einfügen.",
+  "lead": "Lass dich informieren, wenn etwas Wichtiges passiert – auf Discord oder als Windows-Benachrichtigung.",
+  "noUrl": "Kein Link",
+  "noUrlHint": "Webhook-Link eintragen zum Aktivieren",
+  "notSet": "Nicht eingerichtet",
+  "preview": "Vorschau",
+  "previewAria": "Beispiel-Nachrichten in Discord",
+  "previewHint": "So sieht es in Discord aus",
+  "privacy": "Passwörter und dein Admin-Passwort werden nie an Discord gesendet.",
+  "pv": {
+   "crashText": "Wird automatisch neu gestartet (Versuch 1 von 3). Die Welt wurde 2 Minuten vorher gespeichert.",
+   "crashTitle": "🔴 Server abgestürzt – {name}",
+   "map": "Karte",
+   "onlineText": "Beitreten: In der Serverliste nach „{name}“ suchen.",
+   "onlineTitle": "🟢 Server ist wieder online",
+   "players": "Spieler",
+   "today": "Heute um {time}",
+   "uptime": "Laufzeit"
+  },
+  "someServers": "Nur bestimmte Server",
+  "summary": {
+   "one": "1 Ereignis · {servers}",
+   "other": "{n} Ereignisse · {servers}"
+  },
+  "test": "Test senden",
+  "title": "Benachrichtigungen",
+  "toast": {
+   "deleted": "Webhook gelöscht",
+   "off": "Discord-Nachrichten sind pausiert",
+   "on": "Discord-Nachrichten sind an",
+   "testCheck": "Schau in deinen Discord-Kanal.",
+   "testFailed": "Discord hat den Test nicht angenommen",
+   "testSent": "Testnachricht gesendet"
+  },
+  "winHelp": "Bei Abstürzen, fehlgeschlagenen Backups und fertigen Updates – auch wenn das Fenster geschlossen ist (Infobereich).",
+  "winToggle": "Windows-Benachrichtigungen anzeigen",
+  "windows": "Windows-Benachrichtigungen"
+ }
+}

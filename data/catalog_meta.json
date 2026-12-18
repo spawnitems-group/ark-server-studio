@@ -1,0 +1,196 @@
+{
+ "version": 2,
+ "categories": [
+  {
+   "id": "general",
+   "source": "General",
+   "name_en": "General",
+   "name_de": "Allgemein",
+   "icon": "settings",
+   "order": 0,
+   "count": 11
+  },
+  {
+   "id": "rates",
+   "source": "Rates",
+   "name_en": "Rates & multipliers",
+   "name_de": "Raten & Multiplikatoren",
+   "icon": "trending-up",
+   "order": 1,
+   "count": 16
+  },
+  {
+   "id": "difficulty",
+   "source": "Difficulty",
+   "name_en": "Difficulty",
+   "name_de": "Schwierigkeit",
+   "icon": "gauge",
+   "order": 2,
+   "count": 4
+  },
+  {
+   "id": "taming",
+   "source": "Taming",
+   "name_en": "Taming",
+   "name_de": "Zähmen",
+   "icon": "paw",
+   "order": 3,
+   "count": 7
+  },
+  {
+   "id": "breeding",
+   "source": "Breeding",
+   "name_en": "Breeding & imprinting",
+   "name_de": "Zucht & Prägung",
+   "icon": "egg",
+   "order": 4,
+   "count": 18
+  },
+  {
+   "id": "dinos",
+   "source": "Dinos",
+   "name_en": "Dinos",
+   "name_de": "Dinos",
+   "icon": "dino",
+   "order": 5,
+   "count": 65
+  },
+  {
+   "id": "player",
+   "source": "Player",
+   "name_en": "Players & stats",
+   "name_de": "Spieler & Werte",
+   "icon": "user",
+   "order": 6,
+   "count": 29
+  },
+  {
+   "id": "chat_hud",
+   "source": "Chat & HUD",
+   "name_en": "Chat, HUD & display",
+   "name_de": "Chat, HUD & Anzeige",
+   "icon": "message",
+   "order": 7,
+   "count": 21
+  },
+  {
+   "id": "pvp",
+   "source": "PvP/PvE",
+   "name_en": "PvP & PvE",
+   "name_de": "PvP & PvE",
+   "icon": "swords",
+   "order": 8,
+   "count": 32
+  },
+  {
+   "id": "structures",
+   "source": "Structures",
+   "name_en": "Structures & building",
+   "name_de": "Bauen & Strukturen",
+   "icon": "home",
+   "order": 9,
+   "count": 51
+  },
+  {
+   "id": "tribes",
+   "source": "Tribes & Alliances",
+   "name_en": "Tribes & alliances",
+   "name_de": "Stämme & Allianzen",
+   "icon": "users",
+   "order": 10,
+   "count": 16
+  },
+  {
+   "id": "items",
+   "source": "Items & Loot",
+   "name_en": "Items & loot",
+   "name_de": "Gegenstände & Beute",
+   "icon": "package",
+   "order": 11,
+   "count": 31
+  },
+  {
+   "id": "maps_events",
+   "source": "Maps & Events",
+   "name_en": "Maps & events",
+   "name_de": "Karten & Events",
+   "icon": "map",
+   "order": 12,
+   "count": 28
+  },
+  {
+   "id": "cluster",
+   "source": "Transfers/Cluster",
+   "name_en": "Cluster & transfers",
+   "name_de": "Cluster & Transfers",
+   "icon": "network",
+   "order": 13,
+   "count": 18
+  },
+  {
+   "id": "performance",
+   "source": "Performance",
+   "name_en": "Performance & saving",
+   "name_de": "Leistung & Speichern",
+   "icon": "cpu",
+   "order": 14,
+   "count": 19
+  },
+  {
+   "id": "admin",
+   "source": "Admin & Logs",
+   "name_en": "Admin & logging",
+   "name_de": "Admin & Protokolle",
+   "icon": "shield",
+   "order": 15,
+   "count": 32
+  },
+  {
+   "id": "mods",
+   "source": "Mods",
+   "name_en": "Mods",
+   "name_de": "Mods",
+   "icon": "puzzle",
+   "order": 16,
+   "count": 4
+  },
+  {
+   "id": "advanced",
+   "source": "Advanced",
+   "name_en": "Advanced",
+   "name_de": "Erweitert",
+   "icon": "code",
+   "order": 17,
+   "count": 4
+  }
+ ],
+ "essentials": [
+  "GameUserSettings.ini|ServerSettings|ShowFloatingDamageText",
+  "GameUserSettings.ini|ServerSettings|serverPVE",
+  "GameUserSettings.ini|ServerSettings|XPMultiplier",
+  "GameUserSettings.ini|ServerSettings|TamingSpeedMultiplier",
+  "GameUserSettings.ini|ServerSettings|HarvestAmountMultiplier",
+  "GameUserSettings.ini|ServerSettings|OverrideOfficialDifficulty",
+  "Game.ini|/script/shootergame.shootergamemode|BabyMatureSpeedMultiplier",
+  "Game.ini|/script/shootergame.shootergamemode|EggHatchSpeedMultiplier",
+  "Game.ini|/script/shootergame.shootergamemode|MatingIntervalMultiplier",
+  "Game.ini|/script/shootergame.shootergamemode|BabyCuddleIntervalMultiplier",
+  "Game.ini|/script/shootergame.shootergamemode|BabyImprintAmountMultiplier",
+  "GameUserSettings.ini|ServerSettings|AllowAnyoneBabyImprintCuddle",
+  "GameUserSettings.ini|ServerSettings|ItemStackSizeMultiplier",
+  "GameUserSettings.ini|ServerSettings|ResourcesRespawnPeriodMultiplier",
+  "Game.ini|/script/shootergame.shootergamemode|CropGrowthSpeedMultiplier",
+  "GameUserSettings.ini|ServerSettings|DayCycleSpeedScale",
+  "GameUserSettings.ini|ServerSettings|ShowMapPlayerLocation",
+  "GameUserSettings.ini|ServerSettings|ServerCrosshair",
+  "GameUserSettings.ini|ServerSettings|AllowThirdPersonPlayer",
+  "GameUserSettings.ini|ServerSettings|AllowFlyerCarryPvE",
+  "GameUserSettings.ini|ServerSettings|DisableStructureDecayPvE",
+  "GameUserSettings.ini|ServerSettings|AlwaysAllowStructurePickup",
+  "Game.ini|/script/shootergame.shootergamemode|bAllowSpeedLeveling",
+  "Game.ini|/script/shootergame.shootergamemode|bAllowFlyerSpeedLeveling",
+  "GameUserSettings.ini|ServerSettings|AutoSavePeriodMinutes",
+  "GameUserSettings.ini|ServerSettings|ServerHardcore",
+  "GameUserSettings.ini|MessageOfTheDay|Message"
+ ]
+}
