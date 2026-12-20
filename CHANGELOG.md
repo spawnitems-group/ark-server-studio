@@ -4,6 +4,18 @@ Alle wichtigen Änderungen an diesem Projekt. Format angelehnt an [Keep a Change
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 © 2026 Patrik Mozejko (SpawnItems) · MIT License · https://gitlab.com/spawnitems-group/arkserver-studio
 
+## [2.1.0] – 2026-12-20
+
+- Vor dem Wiederherstellen siehst du fehlende und zusätzliche Mods, geänderte Datei-IDs, Wechsel zwischen aktiven und passiven Mods und eine geänderte Ladereihenfolge. Unbekannte Versionen werden gekennzeichnet.
+- Ein Probestart prüft die gesicherte Welt in einer temporären Installation mit eigenen Ports und ohne RCON oder Cluster. Du kannst den Test abbrechen.
+- Die Fernverwaltung verbindet mehrere Studio-PCs im privaten Netzwerk oder VPN. Einladungen gelten einmalig für fünf Minuten. Pro PC kannst du Lesezugriff oder Steuerung erlauben und wieder entziehen.
+
+- Backups bei laufendem Server prüfen, Fortschritt verfolgen und Prüfung abbrechen. Die Liste zeigt das Ergebnis für die aktuelle Sitzung.
+- Wiederherstellung prüft Dateien, Prüfsummen und Platz für die Sicherheitskopie vor dem Stopp. Cluster-Transfers sind gesperrt, solange ein anderer verwalteter Server des Clusters läuft.
+- Gemeinsame Backup-Ordner trennen Archive nach Server. Automatisches Aufräumen und Doktor lassen fremde und nicht zuordenbare ZIPs liegen.
+- Beschädigte aktuelle Welten lassen sich als geschützte Rohkopie retten. Nach einer unvollständigen Rücksicherung erfolgt kein automatischer Neustart.
+- Vor einem ZIP-Download weist das Studio auf mögliche Passwörter hin.
+
 ## [2.0.1] – 2026-12-18
 
 - Live-Protokoll in der Serverübersicht mit Pause, Zeitstempeln und automatischem Scrollen.

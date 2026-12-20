@@ -58,6 +58,13 @@ class ApiOpsTests(unittest.TestCase):
         lst = call("GET", f"/api/servers/{self.sid}/backups")
         bid = lst["backups"][0]["id"]
         self.assertEqual(lst["backups"][0]["note"], "before wipe")
+        verify = call("POST", f"/api/backups/{bid}/verify", {})["job"]
+        self.assertEqual(verify["kind"], "backup_verify")
+        self.assertTrue(verify["cancellable"])
+        checked = services.backups.jobs.get(verify["id"])
+        self.assertTrue(checked.wait(20))
+        self.assertEqual(checked.state, "done", checked.error)
+        self.assertEqual(checked.result["profiles"], 1)
         dl = call("GET", f"/api/backups/{bid}/download")
         self.assertIsInstance(dl, Response)
         self.assertTrue(Path(dl.file_path).is_file())

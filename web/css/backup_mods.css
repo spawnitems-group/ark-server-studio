@@ -1,0 +1,17 @@
+/* Shared between the menu and restore dialogs, including compact desktop windows. */
+.bkm {min-width:0;overflow-wrap:anywhere}
+.bkm .b-body,.bkm .bkm-id {min-width:0}
+.bkm-flags {display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.bkm-flags:empty {display:none}
+.bkm-details {border:1px solid var(--border);border-radius:var(--r-md)}
+.bkm-details>summary {padding:10px 12px;font-size:var(--fs-sm);font-weight:600;cursor:pointer;color:var(--accent-text)}
+.bkm-list {list-style:none;padding:0;margin:0;max-height:min(37vh,350px);overflow:auto;scrollbar-gutter:stable}
+.bkm-row {display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:12px;padding:10px 12px;border-top:1px solid var(--border);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.bkm-state {min-width:0}
+.bkm-label {font-size:var(--fs-xs);color:var(--text-2);font-weight:600;margin-bottom:3px}
+.bkm .hint {margin:0;line-height:1.5}
+@media (max-width:570px){
+  .bkm-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .bkm-id {grid-column:span 2}
+  .bkm-flags .badge {white-space:normal}
+}

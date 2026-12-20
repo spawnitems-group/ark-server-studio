@@ -34,7 +34,7 @@ NEVER = [
     "screens", "config.json", "config.json.bak", "*.db", "*.sqlite", "*.sqlite3",
     # privacy guard (same list as the other SpawnItems tools)
     "*_llm_kontextdatei*", "*CLAUDE.md", "*AGENTS.md", "*GEMINI.md", ".cursorrules", ".vscode", ".idea",
-    "*.local.*", ".env", "*Token*.txt", "*token*.txt", "keys.dat",
+    "*.local.*", ".env", "*Token*.txt", "*token*.txt", "keys.dat", "fleet.dat", "fleet-sim.dat",
     # user data / build output / caches
     "userdata", ".simdata", "dist", "build", "release", "Portable_Release", ".venv*", "__pycache__",
     "*.pyc", "*.pyo", ".pytest_cache", ".ruff_cache", ".mypy_cache", "*.log", ".git", "Thumbs.db", "desktop.ini",
@@ -48,6 +48,8 @@ def _blocked(rel: Path) -> bool:
 
 def check_content(rel, data):
     text = data.decode("utf-16" if data.startswith(b"\xff\xfe") else "utf-8", errors="ignore")
+    if re.search(r"ASS1\|[\d.]+\|\d+\|(?:read|control)\|[a-f0-9]{16}\|[A-Za-z0-9_-]{43}", text):
+        raise SystemExit(f"Fleet invitation detected in {rel}")
     if re.search(r"(?i)(?:glpat-|ghp_|github_pat_)[a-z0-9_-]{16,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----"
                  r"|[a-z]:[\\/]+(?:users[\\/]|ai[\\/])|/home/[c]laude/|discord(?:app)?\.com/api/webhooks/\d{10,}/", text):
         raise SystemExit(f"Sensitive content detected in {rel}")

@@ -32,14 +32,18 @@
    "failed": "The backup failed: {error}",
    "no_save": "No world save found yet - start the server once so it can create its world.",
    "not_found": "This backup no longer exists.",
-   "restore_failed": "Restore failed - your previous world was put back. ({error})",
+   "restore_failed": "Restore failed ({error}).",
    "save_changing": "The save kept changing while it was copied. Try again in a minute.",
    "server_running": "The server is running. Stop it first - or let the manager stop it for you.",
    "stop_failed": "The server could not be stopped, so nothing was restored.",
    "unknown_server": "Unknown server.",
    "unsafe_archive": "The backup archive contains an unsafe file path and was rejected.",
    "wrong_map": "This backup is for map {backup_map}, but the server uses {map}.",
-   "zip_failed": "The backup archive could not be verified ({file})."
+   "zip_failed": "The backup archive could not be verified ({file}).",
+   "cluster_busy": "Stop the other servers in this cluster before restoring transfers.",
+   "rollback": "Rollback incomplete. Keep the server stopped and inspect the safety copy and .restore-old folders.",
+   "overlap": "Choose a backup directory outside the save, config and cluster folders.",
+   "recovery_only": "This safety copy preserves an incomplete or damaged world. Download it for manual recovery."
   },
   "label": {
    "auto": "Automatic",
@@ -60,7 +64,8 @@
    "stopping": "Stopping the server…",
    "swapping": "Putting the backup in place…",
    "verifying": "Checking the copy…",
-   "zipping": "Packing the backup…"
+   "zipping": "Packing the backup…",
+   "check": "Checking files and SHA-256 checksums…"
   }
  },
  "bisect": {
@@ -462,8 +467,8 @@
    "done": "Backup created ({size_mb} MB).",
    "failed": "Backup failed: {error}",
    "low_disk": "Low disk space on the backup drive: {free_gb} GB free.",
-   "restore_failed": "Restore failed - nothing was lost: {error}",
-   "restored": "Backup restored. Your previous world was saved as a protected backup.",
+   "restore_failed": "Restore failed ({error}).",
+   "restored": "Backup restored.",
    "unconfirmed": "Backup created, but the server did not confirm the save - it contains the last saved state."
   },
   "watchdog": {

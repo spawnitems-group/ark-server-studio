@@ -38,9 +38,10 @@
   "invalid": "Beschädigtes Archiv",
   "job": {
    "backup": "Deine Welt wird gesichert…",
-   "restore": "Deine Welt wird wiederhergestellt…"
+   "restore": "Deine Welt wird wiederhergestellt…",
+   "backup_verify": "Backup wird geprüft…"
   },
-  "lead": "Deine Welt wird automatisch gesichert. Stell jeden Zeitpunkt mit zwei Klicks wieder her – wir machen vorher immer eine Sicherheitskopie.",
+  "lead": "Prüfe ein Backup bei laufendem Server oder stelle einen früheren Spielstand wieder her.",
   "more": "Weitere Aktionen für das Backup vom {date}",
   "note": "Notiz (optional)",
   "noteHint": "z. B. Vor dem großen Bosskampf",
@@ -57,12 +58,12 @@
   "rs": {
    "ack": "Mir ist klar, dass {time} Fortschritt ersetzt werden",
    "cluster": "Auch Cluster-Transfers wiederherstellen",
-   "clusterHint": "Hochgeladene Charaktere, Dinos und Items für Reisen zwischen Karten.",
+   "clusterHint": "Betrifft alle Karten im Cluster. Stoppe die übrigen Server vorher.",
    "config": "Auch die Server-Einstellungen von damals wiederherstellen",
-   "configHint": "Aus: Nur die Welt (Spielstände) wird wiederhergestellt.",
+   "configHint": "Ersetzt die gesicherten INI-Dateien einschließlich der darin gespeicherten Passwörter.",
    "confirm": "Welt wiederherstellen",
-   "duration": "Dauert etwa 2–5 Minuten",
-   "keep": "Einstellungen und Mods bleiben, wie sie jetzt sind.",
+   "duration": "Die Dauer hängt von Größe und Laufwerk ab.",
+   "keep": "Standardmäßig wird nur die Welt wiederhergestellt.",
    "lost": "Alles, was danach passiert ist – {time} Fortschritt – wird für alle Spieler ersetzt.",
    "lostNone": "Dieses Backup ist erst wenige Augenblicke alt.",
    "min": "{n} Min.",
@@ -73,11 +74,12 @@
     "other": "{n} Spieler werden gewarnt und der Server stoppt (die Welt wird gespeichert)."
    },
    "step1Stopped": "Der Server ist gestoppt – niemand muss gewarnt werden.",
-   "step2": "der aktuellen Welt wird erstellt – du kannst die Wiederherstellung rückgängig machen.",
+   "step2": "schützt den aktuellen Spielstand, sofern vorhanden.",
    "step3Running": "Das Backup vom {date} wird eingespielt und der Server startet wieder.",
    "step3Stopped": "Das Backup vom {date} wird eingespielt. Starte den Server, wenn du so weit bist.",
    "title": "Welt vom {date} wiederherstellen?",
-   "warn": "Spieler vor dem Stoppen warnen"
+   "warn": "Spieler vor dem Stoppen warnen",
+   "verify": "Zuerst werden Archiv, Prüfsummen und Speicherplatz geprüft. Bei einem Fehler endet der Vorgang hier."
   },
   "set": {
    "beforeUpdate": "Vor Updates sichern",
@@ -123,7 +125,7 @@
    "min": "Min.",
    "minAgo": "Min. her",
    "next": "Nächstes Backup",
-   "none": "Noch kein Backup",
+   "none": "Kein nutzbares Backup",
    "off": "Aus",
    "paused": "Pausiert",
    "soon": "gleich",
@@ -139,7 +141,7 @@
    "deleted": "Backup gelöscht",
    "downloading": "Download wird vorbereitet…",
    "failed": "Backup fehlgeschlagen",
-   "restoreFailed": "Wiederherstellen fehlgeschlagen – nichts ging verloren",
+   "restoreFailed": "Wiederherstellung fehlgeschlagen",
    "restoreStarted": "Wiederherstellung gestartet – den Fortschritt siehst du hier.",
    "restored": "Welt wiederhergestellt. Deine vorherige Welt wurde als geschütztes Backup aufbewahrt.",
    "settingsSaved": "Backup-Einstellungen gespeichert",
@@ -155,6 +157,58 @@
    "scheduled": "Geplant"
   },
   "unconfirmed": "Zuletzt gespeicherter Stand (Server hat das Speichern nicht bestätigt)",
-  "undoRestore": "Wiederherstellung rückgängig"
+  "undoRestore": "Wiederherstellung rückgängig",
+  "check": {
+   "action": "Prüfen",
+   "from": "Backup vom {date} prüfen",
+   "hint": "Dateien und Prüfsummen ohne Serverstopp prüfen",
+   "total": "Dateien: {files} · Entpackt: {size} · Spielerprofile: {profiles} · Stämme: {tribes}",
+   "success": "Alle Dateien vollständig und SHA-256-Prüfsummen korrekt",
+   "limit": "Ob die Welt mit deinen aktuellen Mods startet, zeigt erst ein Probestart.",
+   "failed": "Backup-Prüfung fehlgeschlagen",
+   "retry": "Die Prüfung hat nichts verändert. Prüfe bei Bedarf ein anderes Backup.",
+   "private": "Backup vertraulich behandeln",
+   "privateHint": "Die INI-Dateien im ZIP können Server- und Admin-Passwörter enthalten. Speichere es an einem geschützten Ort.",
+   "valid": "Geprüft",
+   "recovery": "Nur zur Rettung",
+   "preserved": "Der vorige Spielstand war unvollständig oder beschädigt. Eine geschützte Kopie steht zur manuellen Rettung bereit."
+  },
+  "mods": {
+   "title": "Mods vergleichen",
+   "manage": "Mods verwalten",
+   "details": "Mods im Backup und in der aktuellen Konfiguration",
+   "file": "Datei {id}",
+   "noFile": "Dateiversion unbekannt",
+   "absent": "Nicht konfiguriert",
+   "id": "Mod {id}",
+   "before": "Im Backup",
+   "now": "Nächster Start",
+   "active": "Aktiv",
+   "passive": "Passiv",
+   "unavailable": "Mod-Vergleich nicht möglich",
+   "noData": "Für dieses Backup fehlt eine vollständige Mod-Liste. Prüfe vor dem Start, welche Mods die Welt benötigt. Die aktuelle Mod-Auswahl bleibt bestehen.",
+   "empty": "In beiden Konfigurationen sind keine Mods ausgewählt.",
+   "changed": "Mods mit Abweichungen · {n} von {total}",
+   "partial": "Mod-Auswahl und Reihenfolge stimmen überein. Einige Dateiversionen sind unbekannt.",
+   "match": "Mod-Auswahl, Reihenfolge und Datei-IDs stimmen überein.",
+   "risk": "Fehlende Mods können beim Laden zu verlorenen Gegenständen oder Bauten führen. Prüfe die Auswahl vor dem Start.",
+   "totals": "Backup · {old}  /  Nächster Start · {now}",
+   "legacy": "Dieses ältere Backup enthält keine installierten Dateiversionen.",
+   "scope": "Verglichen werden die konfigurierten Mods und lokal bekannte CurseForge-Datei-IDs. Deine aktuelle Mod-Auswahl bleibt beim Einspielen erhalten.",
+   "loading": "Mods werden verglichen…",
+   "refresh": "Die Mod-Auswahl oder eine Dateiversion hat sich geändert. Prüfe den aktualisierten Vergleich und bestätige erneut.",
+   "failed": "Mod-Daten konnten nicht gelesen werden",
+   "retry": "Erneut versuchen",
+   "flag": {
+    "missing": "Fehlt jetzt",
+    "extra": "Neu hinzugefügt",
+    "mode": "Modus geändert",
+    "order": "Reihenfolge geändert",
+    "version": "Andere Datei-ID",
+    "unknown": "Version unbekannt"
+   },
+   "stayStopped": "Nach dem Einspielen gestoppt lassen",
+   "stayStoppedHint": "So kannst du fehlende Mods ergänzen und die Reihenfolge vor dem Start anpassen."
+  }
  }
 }

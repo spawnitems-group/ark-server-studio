@@ -131,7 +131,9 @@ export function mount(el, ctx) {
       return !err;
     };
     const ram = sys && sys.ram_total_mb ? Math.round(sys.ram_total_mb / 1024) : null;
-    ui.replace(root, header(), stepper(1), ui.card({cls: 'setup-card', body: [
+    const remote = !servers().length && ui.button({label: t('fleet.firstRun'), icon: 'monitor',
+      variant: 'secondary', size: 'sm', onClick: () => navigate('#/fleet')});
+    ui.replace(root, header(), remote ? h('div', {class: 'mb16'}, remote) : null, stepper(1), ui.card({cls: 'setup-card', body: [
       h('h3', {tabindex: '-1'}, t('setup.folder.title')),
       h('p', {class: 'hint'}, t('setup.folder.text')),
       fld, status,

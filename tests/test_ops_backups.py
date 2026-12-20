@@ -103,6 +103,158 @@ class BackupServiceTests(unittest.TestCase):
             self.assertEqual(self.run_job(self.svc.create(self.env.sid, label="auto")).state, "done")
         self.assertEqual(len(self.svc.list(self.env.sid)["backups"]), 2)
 
+    def test_verify_read_only_while_running(self):
+        sid = self.env.sid
+        (self.env.paths.save_dir / "123.arktribe").write_bytes(b"tribe")
+        bid = self.run_job(self.svc.create(sid)).result["id"]
+        _, path = self.svc.resolve(bid)
+        self.env.manager.running.add(sid)
+        world = self.env.paths.save_dir / f"{MAP}.ark"
+        world.write_bytes(b"newer save")
+        before = B.sha256_file(path)
+        self.svc.disk_usage = lambda _: self.fail("read-only check should not need free space")
+        job = self.run_job(self.svc.verify(bid))
+        self.assertEqual(job.state, "done", job.error)
+        self.assertEqual(job.result["parts"], ["config", "saves"])
+        self.assertEqual(job.result["profiles"], 1)
+        self.assertEqual(job.result["tribes"], 1)
+        self.assertEqual(job.result["bytes"], sum(f["size"] for f in B.read_manifest(path)["files"]))
+        self.assertEqual(B.sha256_file(path), before)
+        self.svc.disk_usage = B.shutil.disk_usage
+        self.assertTrue(self.svc.list(sid)["backups"][0]["verified"])
+        os.utime(path, (time.time() - 5, time.time() - 5))
+        self.assertNotIn("verified", self.svc.list(sid)["backups"][0])
+        self.assertEqual(list(path.parent.iterdir()), [path])
+        self.assertEqual(world.read_bytes(), b"newer save")
+        self.assertFalse(self.env.manager.calls)
+
+    def test_corrupt_content_never_stops_running_server(self):
+        sid = self.env.sid
+        bid = self.run_job(self.svc.create(sid)).result["id"]
+        _, path = self.svc.resolve(bid)
+        self.env.manager.running.add(sid)
+        with zipfile.ZipFile(path) as z:
+            files = {f: z.read(f) for f in z.namelist()}
+        world = f"SavedArks/{MAP}/{MAP}.ark"
+        files[world] = b"!" * len(files[world])  # valid CRC and size, different SHA-256
+        with zipfile.ZipFile(path, "w") as z:
+            for name, blob in files.items():
+                z.writestr(name, blob)
+        for job in (self.run_job(self.svc.verify(bid)), self.run_job(self.svc.restore(bid, stop=True))):
+            self.assertEqual(job.state, "failed")
+            self.assertEqual(job.error_key, B.K_CHECKSUM)
+            self.assertEqual(job.result["params"]["file"], world)
+        self.assertEqual(list(path.parent.iterdir()), [path])
+        self.assertTrue(self.env.manager.is_running(sid))
+        self.assertTrue(self.svc.list(sid)["backups"][0]["invalid"])
+        self.assertFalse(self.env.manager.calls)
+
+    def test_restore_disk_reserve_checked_before_stop(self):
+        from types import SimpleNamespace
+        sid = self.env.sid
+        bid = self.run_job(self.svc.create(sid)).result["id"]
+        self.env.manager.running.add(sid)
+        for free in (0, 12000):
+            self.svc.disk_usage = lambda _, n=free: SimpleNamespace(free=n)
+            job = self.run_job(self.svc.restore(bid, stop=True))
+            self.assertEqual(job.error_key, B.K_DISK)
+            self.assertFalse(self.env.manager.calls)
+            self.assertFalse(list(self.svc.backup_dir(sid).glob(".restore-*")))
+
+    def test_shared_folder_only_purges_own_archives(self):
+        from dataclasses import replace
+        sid = self.env.sid
+        cfg = replace(self.svc.config_for(sid), keep_last=1, keep_daily=0, keep_weekly=0)
+        foreign = B.create_backup(replace(cfg, server_id="other"), label="auto")
+        legacy = B.create_backup(replace(cfg, server_id=None), label="auto")
+        old = B.create_backup(cfg, label="auto")
+        latest = B.create_backup(cfg, label="auto")
+        self.assertEqual([b.path for b in B.apply_retention(cfg)], [old])
+        self.assertTrue(foreign.exists())
+        self.assertTrue(legacy.exists())
+        self.assertEqual({b["file"] for b in self.svc.list(sid)["backups"]}, {legacy.name, latest.name})
+        for action in (self.svc.resolve, self.svc.delete, self.svc.restore, self.svc.verify):
+            with self.assertRaises(U.OpsError):
+                action(B.make_bid(sid, foreign))
+        self.assertTrue(foreign.exists())
+        self.assertEqual(self.run_job(self.svc.verify(B.make_bid(sid, legacy))).state, "done")
+
+    def test_cancel_verify_and_block_conflicting_operations(self):
+        from threading import Event
+        from unittest.mock import patch
+        sid = self.env.sid
+        bid = self.run_job(self.svc.create(sid)).result["id"]
+        entered, release = Event(), Event()
+        original = B.verify_backup
+
+        def slow_check(*args, **kwargs):
+            entered.set()
+            release.wait(5)
+            return original(*args, **kwargs)
+
+        with patch.object(B, "verify_backup", slow_check):
+            j = self.svc.verify(bid)
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(self.svc.cleanup(sid), [])
+                for action in (self.svc.delete, self.svc.restore, self.svc.verify):
+                    with self.assertRaises(U.OpsError) as err:
+                        action(bid)
+                    self.assertEqual(err.exception.code, "backup_busy")
+                self.assertTrue(self.env.jobs.cancel(j.id))
+            finally:
+                release.set()
+            self.assertEqual(self.run_job(j).state, "cancelled")
+        self.assertEqual(self.run_job(self.svc.verify(bid)).state, "done")
+
+    def test_corrupt_live_save_preserved_for_manual_recovery(self):
+        sid = self.env.sid
+        world = self.env.paths.save_dir / f"{MAP}.ark"
+        good = world.read_bytes()
+        bid = self.run_job(self.svc.create(sid)).result["id"]
+        damaged = B.SQLITE_MAGIC + b"broken" * 100
+        world.write_bytes(damaged)
+        self.assertEqual(self.run_job(self.svc.create(sid)).error_key, B.K_CORRUPT)
+        job = self.run_job(self.svc.restore(bid))
+        self.assertEqual(job.state, "done", job.error)
+        self.assertEqual(world.read_bytes(), good)
+        self.assertTrue(job.result["pre_recovery_only"])
+        before = job.result["pre_restore_backup"]
+        _, archive = self.svc.resolve(before)
+        with zipfile.ZipFile(archive) as z:
+            self.assertEqual(z.read(f"SavedArks/{MAP}/{MAP}.ark"), damaged)
+        self.assertEqual(self.run_job(self.svc.verify(before)).error_key, B.K_RECOVERY_ONLY)
+        with self.assertRaises(U.OpsError):
+            self.svc.restore(before)
+        self.assertEqual(world.read_bytes(), good)
+
+    def test_failed_rollback_never_restarts_partial_world(self):
+        from unittest.mock import patch
+        sid = self.env.sid
+        bid = self.run_job(self.svc.create(sid)).result["id"]
+        self.env.manager.running.add(sid)
+        real_replace = os.replace
+
+        def fail_rollback(src, dst):
+            if ".restore-old-" in str(src):
+                raise PermissionError("locked")
+            return real_replace(src, dst)
+
+        with patch.object(B.shutil, "move", side_effect=OSError("copy failed")), \
+                patch.object(B.os, "replace", fail_rollback), self.assertLogs("app.backups", level="ERROR"):
+            j = self.run_job(self.svc.restore(bid, stop=True))
+        self.assertEqual(j.error_key, B.K_ROLLBACK)
+        self.assertNotIn("start", self.env.manager.names())
+        self.assertTrue(list(self.env.paths.save_dir.parent.glob("*.restore-old-*")))
+        self.assertTrue(any(b["label"] == "pre-restore" for b in self.svc.list(sid)["backups"]))
+
+    def test_no_backup_folder_inside_live_world(self):
+        sid = self.env.sid
+        dest = self.env.paths.save_dir / "backups"
+        self.env.server_update(backup={"dir": str(dest)})
+        self.assertEqual(self.run_job(self.svc.create(sid)).error_key, B.K_OVERLAP)
+        self.assertFalse(dest.exists())
+
     def test_restore_running_requires_stop_flag(self):
         bid = self.run_job(self.svc.create(self.env.sid)).result["id"]
         self.env.manager.running.add(self.env.sid)
@@ -127,6 +279,8 @@ class BackupServiceTests(unittest.TestCase):
         self.assertEqual(stop[2]["countdown_min"], 2)
         self.assertFalse(stop[2]["backup"])
         self.assertTrue(job.result["pre_restore_backup"].startswith(self.env.sid + "~"))
+        _, pre = self.svc.resolve(job.result["pre_restore_backup"])
+        self.assertEqual(B.read_manifest(pre)["server_id"], self.env.sid)
         self.assertTrue((self.env.paths.save_dir / f"{MAP}_14.12.2026_22.00.00.ark").exists())  # kept
 
     def test_restore_wrong_map_refused(self):
@@ -209,6 +363,12 @@ class BackupServiceTests(unittest.TestCase):
         with zipfile.ZipFile(path) as z:
             self.assertIn("Cluster/0002abc", z.namelist())
         self.assertTrue(cl_dir.exists())
+        from unittest.mock import patch
+        self.env.manager.running.update({sid, "peer"})
+        with patch.object(self.env.store, "servers", return_value=[{"id": "peer", "cluster_id": cl["id"]}]):
+            restore = self.run_job(self.svc.restore(job.result["id"], stop=True, parts=["cluster"]))
+            self.assertEqual(restore.error_key, B.K_SHARED_CLUSTER)
+            self.assertNotIn("stop", self.env.manager.names())
 
 
 if __name__ == "__main__":

@@ -1190,6 +1190,16 @@ class KillOnCloseJob:
         except Exception:
             _log.exception("could not create job object")
 
+    def close(self) -> None:
+        """Release a dedicated job, terminating only processes assigned to it."""
+        if self._h:
+            _Win.get().close(self._h)
+            self._h = None
+
+    def assign_handle(self, handle: Any) -> bool:
+        """Assign a freshly created subprocess by its open process handle."""
+        return bool(self._h and _Win.get().k32.AssignProcessToJobObject(self._h, int(handle)))
+
     def assign(self, pid: int) -> bool:
         if not (IS_WINDOWS and self._h):
             return False

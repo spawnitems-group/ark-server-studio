@@ -1,5 +1,7 @@
 // Backups: stats, list (type / size / note / protected), back up now, restore wizard (risk confirmation + job progress),
 // delete, download, retention settings and backup folder.
+import {trialActionsFor} from './backup_trial.js';
+import {modComparison, openModComparison} from './backup_mods.js';
 import {
   pageRoot, pageHead, banner, stat, busy, rt, isRunning, fill, listOf, forMe, fmt, tx, table, jobOf, activeJobs, debounce, srv, mapName,
 } from './b_common.js';
@@ -14,10 +16,13 @@ const EVERY = [0, 30, 60, 120, 180, 240, 360, 720, 1440];
 export function mount(el, ctx) {
   const { ui, t, api } = ctx;
   const sid = ctx.serverId;
+  const trialActions = trialActionsFor(ctx, sid, load);
   pageRoot(el, 'backups');
   const base = `/api/servers/${encodeURIComponent(sid)}`;
   let data = null; let err = null; let filter = 'all'; let disposed = false;
   let jobId = null;
+  const watched = new Set();
+  const reportHost = ui.h('div', { class: 'bk-report', 'aria-live': 'polite' });
 
   const settingsBtn = ui.button({ label: t('backups.settings'), icon: 'cog', variant: 'secondary', onClick: () => settingsModal() });
   const nowBtn = ui.button({ label: t('backups.now'), icon: 'plus', variant: 'primary', onClick: () => backupNow() });
@@ -29,7 +34,7 @@ export function mount(el, ctx) {
   const listHost = ui.h('div', { class: 'bk-list' });
   const listCard = ui.h('section', { class: 'card bk-card', 'aria-labelledby': 'bk-all-h' },
     ui.h('div', { class: 'card-h' }, ui.h('h3', { id: 'bk-all-h', text: t('backups.all') }), segHost), listHost);
-  el.append(jobHost, statsHost, listCard);
+  el.append(jobHost, trialActions.panel, reportHost, statsHost, listCard);
 
   fill(segHost, ui.segmented({
     ariaLabel: t('backups.filter.label'), size: 'sm', value: filter,
@@ -71,7 +76,7 @@ export function mount(el, ctx) {
       return;
     }
     const bs = data.backups || [];
-    const last = bs[0];
+    const last = bs.find((b) => !b.invalid && !b.recovery_only);
     const s = settings();
     const every = Number(s.every_min || 0);
     const running = isRunning(rt(ctx));
@@ -84,7 +89,7 @@ export function mount(el, ctx) {
     const keep = t('backups.stat.keeps', { last: s.keep_last ?? 24, daily: s.keep_daily ?? 7, weekly: s.keep_weekly ?? 4 });
     const total = data.total_size != null ? data.total_size : bs.reduce((a, b) => a + (b.size || 0), 0);
     fill(statsHost,
-      stat(ui, { icon: last ? 'check' : 'clock', label: t('backups.stat.last'), value: lastVal.v, unit: lastVal.u,
+      stat(ui, { icon: last?.verified ? 'check' : 'clock', label: t('backups.stat.last'), value: lastVal.v, unit: lastVal.u,
         detail: last ? [tx(t, 'backup.label.' + last.label, null, last.label), fmt.bytes(last.size)].join(' · ') : t('backups.stat.none') }),
       stat(ui, { icon: 'clock', label: t('backups.stat.next'), value: next.v, unit: next.u, detail: nextD }),
       stat(ui, { icon: 'archive', label: t('backups.stat.stored'), value: String(bs.length), unit: t('backups.stat.unit', { count: bs.length }), detail: fmt.bytes(total) + ' · ' + keep }),
@@ -136,6 +141,9 @@ export function mount(el, ctx) {
       columns: [
         { key: 'ts', label: t('backups.col.created'), render: (b) => ui.h('div', { class: 'bk-when' },
           ui.h('div', { class: 'bk-date', text: fmt.dateTime(b.ts) }), ui.h('div', { class: 'hint', text: fmt.relTime(b.ts) }),
+          b.recovery_only ? ui.badge(t('backups.check.recovery'), 'warn', 'alert')
+            : b.invalid ? ui.h('span', { class: 'bk-bad' }, ui.icon('alert', { size: 'xs' }), t('backups.invalid'))
+            : b.verified ? ui.badge(t('backups.check.valid'), 'ok', 'check') : null,
           ui.h('div', { class: 'bk-type-m' }, typeBadge(b))) },
         { key: 'label', label: t('backups.col.type'), cls: 'hide-m', render: (b) => ui.h('div', { class: 'row gap4 wrap' }, typeBadge(b),
           b.protected ? ui.h('span', { class: 'bk-lock', title: t('backups.protectedHint') }, ui.icon('lock', { size: 'xs' }), ui.h('span', { class: 'sr-only', text: t('backups.protected') })) : null) },
@@ -152,57 +160,93 @@ export function mount(el, ctx) {
   }
   const mapLabel = (m) => mapName(ctx, (ctx.store.map && !ctx.store.map(m) && ctx.store.map(m + '_WP')) ? m + '_WP' : m);
   function noteOf(b) {
-    if (b.note) return b.note;
-    if (b.invalid) return ui.h('span', { class: 'bk-bad' }, ui.icon('alert', { size: 'xs' }), ' ', t('backups.invalid'));
-    if (b.save_confirmed === false && b.hot) return ui.h('span', { class: 'hint', text: t('backups.unconfirmed') });
-    return '—';
+    if (b.save_confirmed === false && b.hot) return ui.h('div', null,
+      ui.h('span', { class: 'bk-low', text: t('backups.unconfirmed') }),
+      b.note ? ui.h('div', { text: b.note }) : null);
+    return b.note || '—';
   }
   function actions(b) {
+    const check = ui.button({ label: t('backups.check.action'), icon: 'check', size: 'sm', variant: 'ghost',
+      ariaLabel: t('backups.check.from', { date: fmt.dateTime(b.ts) }), onClick: () => verify(b) });
+    check.title = t('backups.check.hint');
     const restore = ui.button({ label: t('backups.restore'), icon: 'undo', size: 'sm', variant: 'secondary', ariaLabel: t('backups.restoreFrom', { date: fmt.dateTime(b.ts) }), onClick: () => restoreWizard(b) });
-    if (b.invalid) restore.setDisabled(true);
+    if (b.invalid || b.recovery_only) restore.setDisabled(true);
+    if (b.recovery_only) {
+      check.setDisabled(true);
+      check.title = t('backup.error.recovery_only');
+    }
+    restore.title = b.recovery_only ? t('backup.error.recovery_only') : b.invalid ? t('backups.invalid') : t('backups.restore');
     const more = ui.button({ icon: 'more', size: 'sm', variant: 'ghost', ariaLabel: t('backups.more', { date: fmt.dateTime(b.ts) }) });
     more.addEventListener('click', () => ui.menu(more, [
+      ...trialActions(b),
+      { label: t('backups.mods.title'), icon: 'puzzle', onClick: () => openModComparison(ctx, b) },
       { label: t('backups.download'), icon: 'download', onClick: () => doDownload(b) },
       { label: t('backups.copyName'), icon: 'copy', onClick: () => ui.copyText(b.file || b.id) },
       { sep: true },
       { label: t('backups.delete'), icon: 'trash', danger: true, onClick: () => doDelete(b) },
     ]));
-    return ui.h('div', { class: 'row gap4 bk-acts' }, restore, more);
+    return ui.h('div', { class: 'row gap4 bk-acts' }, check, restore, more);
+  }
+
+  async function verify(b) {
+    try {
+      const job = jobOf(await api.post('/api/backups/' + encodeURIComponent(b.id) + '/verify', {}));
+      if (job) trackJob(job);
+    } catch (e) { ui.errorToast(e); }
+  }
+
+  function showReport(j) {
+    const r = j.result || {};
+    const ok = j.state === 'done';
+    const detail = ok ? t('backups.check.total', { files: r.files, size: fmt.bytes(r.bytes),
+      profiles: r.profiles, tribes: r.tribes }) : tx(t, j.error_key, r.params, j.error || t('backups.invalid'));
+    const close = ui.button({ label: t('b.close'), size: 'sm', variant: 'ghost', onClick: () => fill(reportHost) });
+    fill(reportHost, banner(ui, { tone: ok ? 'ok' : 'danger',
+      title: t(ok ? 'backups.check.success' : 'backups.check.failed'), text: detail, actions: [close],
+      children: ui.h('div', { class: 'hint' }, r.file ? ui.h('div', { class: 'mono', text: r.file }) : null,
+        t(ok ? 'backups.check.limit' : 'backups.check.retry')) }));
   }
 
   // ---------- jobs
   function trackJob(job) {
+    if (disposed || watched.has(job.id)) return;
+    watched.add(job.id);
     jobId = job.id;
-    ctx.store.upsertJob && job.state && ctx.store.upsertJob(job);
+    fill(reportHost);
+    const known = ctx.store.job(job.id);
+    if (!known || ['done', 'failed', 'cancelled'].includes(job.state)) ctx.store.upsertJob?.(job);
     renderJob();
     ui.watchJob(job.id).then((j) => {
-      if (disposed) return;
+      if (disposed || jobId !== job.id) return;
       jobId = null;
       renderJob();
       load(true);
-      if (j.state === 'done') {
+      if (j.kind === 'backup_verify') {
+        if (j.state !== 'cancelled') showReport(j);
+      } else if (j.state === 'done') {
         if (j.kind === 'restore') {
           const pre = j.result && j.result.pre_restore_backup;
-          if (pre) ui.toast({ level: 'info', text: t('backups.toast.undoHint'), action: { label: t('backups.undoRestore'), onClick: () => undoRestore(pre) } });
+          if (j.result?.pre_recovery_only) ui.toast({ level: 'warn', text: t('backups.check.preserved') });
+          else if (pre) ui.toast({ level: 'info', text: t('backups.toast.undoHint'), action: { label: t('backups.undoRestore'), onClick: () => undoRestore(pre) } });
         } // backup success: the backend already sends a localized toast
       } else if (j.state === 'failed') {
-        ui.toast({ level: 'error', title: j.kind === 'restore' ? t('backups.toast.restoreFailed') : t('backups.toast.failed'), text: tx(t, j.error_key, j.params, j.error || '') });
+        ui.toast({ level: 'error', title: j.kind === 'restore' ? t('backups.toast.restoreFailed') : t('backups.toast.failed'), text: tx(t, j.error_key, j.result?.params || j.params, j.error || '') });
       }
     });
   }
   function renderJob() {
     if (!jobId) {
-      const act = activeJobs(ctx, ['backup', 'restore'])[0];
+      const act = activeJobs(ctx, ['backup', 'restore', 'backup_verify']).find((x) => !watched.has(x.id));
       if (act) { trackJob(act); return; }
       fill(jobHost); nowBtn.setDisabled(false); return;
     }
     const j = ctx.store.job(jobId) || { id: jobId, state: 'running', kind: 'backup' };
     nowBtn.setDisabled(true);
     if (jobHost.firstChild && jobHost.firstChild.dataset.jid === jobId) return;
-    const c = ui.h('section', { class: 'card bk-jobcard', 'aria-label': t('backups.job.' + (j.kind === 'restore' ? 'restore' : 'backup')) },
+    const c = ui.h('section', { class: 'card bk-jobcard', 'aria-label': t('backups.job.' + j.kind) },
       ui.h('div', { class: 'card-b' },
         ui.h('div', { class: 'row gap8 bk-job-t' }, ui.icon(j.kind === 'restore' ? 'undo' : 'archive', { size: 'sm' }),
-          ui.h('strong', { text: t('backups.job.' + (j.kind === 'restore' ? 'restore' : 'backup')) })),
+          ui.h('strong', { text: t('backups.job.' + j.kind) })),
         ui.jobProgress(jobId)));
     c.dataset.jid = jobId;
     fill(jobHost, c);
@@ -236,34 +280,47 @@ export function mount(el, ctx) {
     const running = isRunning(r);
     const players = (r && r.players) || 0;
     const lostS = Math.max(0, Date.now() / 1000 - (fmt.toMs(b.ts) || Date.now()) / 1000);
-    const opts = { config: false, cluster: false, countdown: running && players ? 5 : running ? 1 : 0, ack: false };
+    const opts = { config: false, cluster: false, leaveStopped: false, countdown: running && players ? 5 : running ? 1 : 0, ack: false };
+    const finalStep = ui.h('span', { text: t(running ? 'backups.rs.step3Running' : 'backups.rs.step3Stopped', { date: fmt.dateTime(b.ts) }) });
     const steps = ui.h('ol', { class: 'bk-steps' },
-      ui.h('li', null, ui.h('span', { class: 'n', text: '1' }), ui.h('span', { text: running ? t('backups.rs.step1Running', { count: players, n: players }) : t('backups.rs.step1Stopped') })),
-      ui.h('li', null, ui.h('span', { class: 'n', text: '2' }), ui.h('span', null, ui.h('strong', { text: t('backups.rs.safety') }), ' ', t('backups.rs.step2'))),
-      ui.h('li', null, ui.h('span', { class: 'n', text: '3' }), ui.h('span', { text: running ? t('backups.rs.step3Running', { date: fmt.dateTime(b.ts) }) : t('backups.rs.step3Stopped', { date: fmt.dateTime(b.ts) }) })));
+      ui.h('li', null, ui.h('span', { class: 'n', text: '1' }), ui.h('span', { text: t('backups.rs.verify') })),
+      ui.h('li', null, ui.h('span', { class: 'n', text: '2' }), ui.h('span', { text: running ? t('backups.rs.step1Running', { count: players, n: players }) : t('backups.rs.step1Stopped') })),
+      ui.h('li', null, ui.h('span', { class: 'n', text: '3' }), ui.h('span', null, ui.h('strong', { text: t('backups.rs.safety') }), ' ', t('backups.rs.step2'))),
+      ui.h('li', null, ui.h('span', { class: 'n', text: '4' }), finalStep));
     const info = banner(ui, { tone: 'info', text: [b.note ? '„' + b.note + '“' : null, mapLabel(b.map || ''), fmt.bytes(b.size)].filter(Boolean).join(' · ') + ' — ' + t('backups.rs.keep') });
     const extra = ui.h('div', { class: 'stack gap8 bk-rs-opts' });
-    extra.appendChild(ui.switchRow({ label: t('backups.rs.config'), help: t('backups.rs.configHint'), checked: false, onChange: (v) => { opts.config = v; } }));
+    if (running) extra.appendChild(ui.switchRow({
+      label: t('backups.mods.stayStopped'), help: t('backups.mods.stayStoppedHint'), checked: false,
+      onChange: (v) => {
+        opts.leaveStopped = v;
+        finalStep.textContent = t(v ? 'backups.rs.step3Stopped' : 'backups.rs.step3Running', { date: fmt.dateTime(b.ts) });
+      },
+    }));
+    if (b.has_config !== false) extra.appendChild(ui.switchRow({ label: t('backups.rs.config'), help: t('backups.rs.configHint'), checked: false, onChange: (v) => { opts.config = v; } }));
     if (b.has_cluster) extra.appendChild(ui.switchRow({ label: t('backups.rs.cluster'), help: t('backups.rs.clusterHint'), checked: false, onChange: (v) => { opts.cluster = v; } }));
     if (running) {
       extra.appendChild(ui.h('div', { class: 'field' }, ui.h('div', { class: 'lbl', id: 'bk-cd-l', text: t('backups.rs.warn') }),
         ui.segmented({ labelledby: 'bk-cd-l', size: 'sm', value: opts.countdown, options: [0, 1, 5, 15].map((m) => ({ value: m, label: m ? t('backups.rs.min', { n: m }) : t('backups.rs.noWarn') })), onChange: (v) => { opts.countdown = v; } })));
     }
-    let okBtn;
-    const ack = ui.checkbox({ label: t('backups.rs.ack', { time: fmt.duration(lostS) }), onChange: (v) => { opts.ack = v; okBtn && okBtn.setDisabled(!v); } });
-    const body = ui.h('div', { class: 'stack gap12 bk-restore' }, steps, info, extra, ack);
+    let okBtn, modsReady = false;
+    const syncConfirm = () => okBtn?.setDisabled(!opts.ack || !modsReady);
+    const mods = modComparison(ctx, b, { onReady: (ready) => { modsReady = ready; syncConfirm(); } });
+    const ack = ui.checkbox({ label: t('backups.rs.ack', { time: fmt.duration(lostS) }), onChange: (v) => { opts.ack = v; syncConfirm(); } });
+    const body = ui.h('div', { class: 'stack gap12 bk-restore' }, steps, info, mods.host, extra, ack);
     const m = ui.modal({
       title: t('backups.rs.title', { date: fmt.dateTime(b.ts) }),
       subtitle: lostS > 60 ? t('backups.rs.lost', { time: fmt.duration(lostS) }) : t('backups.rs.lostNone'),
       icon: 'undo', tone: 'warn', role: 'alertdialog', size: 'wide', body,
-      footLeft: t('backups.rs.duration'),
+      footLeft: t('backups.rs.duration'), onClose: mods.dispose,
       actions: [
         { label: t('b.cancel'), variant: 'ghost', onClick: () => true },
         { label: t('backups.rs.confirm'), variant: 'danger', icon: 'undo', disabled: true, onClick: async () => {
-          if (!opts.ack) return false;
+          if (!opts.ack || !modsReady) return false;
+          if (!await mods.confirm() || !opts.ack || disposed) return false;
           const parts = ['saves', ...(opts.config ? ['config'] : []), ...(opts.cluster ? ['cluster'] : [])];
           const res = await api.post(`/api/backups/${encodeURIComponent(b.id)}/restore`,
-            { server_id: sid, stop: running, countdown_min: running ? opts.countdown : 0, parts, confirm: true });
+            { server_id: sid, stop: running, countdown_min: running ? opts.countdown : 0, parts, confirm: true,
+              ...(opts.leaveStopped ? { start_after: false } : {}) });
           const j = jobOf(res);
           if (j) trackJob(j); else load(true);
           ui.toast({ level: 'info', text: t('backups.toast.restoreStarted') });
@@ -272,6 +329,7 @@ export function mount(el, ctx) {
       ],
     });
     okBtn = m.buttons[1];
+    syncConfirm();
   }
 
   async function undoRestore(prePath) {
@@ -283,6 +341,10 @@ export function mount(el, ctx) {
   }
 
   async function doDownload(b) {
+    if (!await ui.confirm({
+      title: t('backups.check.private'), body: t('backups.check.privateHint'), risk: 'medium',
+      confirmLabel: t('backups.download'), cancelLabel: t('b.cancel'), icon: 'lock',
+    })) return;
     ui.toast({ level: 'info', text: t('backups.toast.downloading'), timeout: 3000 });
     try { await api.download(`/api/backups/${encodeURIComponent(b.id)}/download`, b.file || undefined); }
     catch (e) { ui.errorToast(e); }
@@ -367,11 +429,11 @@ export function mount(el, ctx) {
   load();
 
   return {
-    unmount() { disposed = true; unsub && unsub(); clearInterval(tick); reload.cancel(); },
+    unmount() { disposed = true; trialActions.dispose(); unsub && unsub(); clearInterval(tick); reload.cancel(); },
     onEvent(ev) {
       if (!forMe(ev, ctx)) return;
       if (ev.type === 'backup') reload();
-      else if (ev.type === 'job' && ev.data && ['backup', 'restore'].includes(ev.data.kind) && ['done', 'failed'].includes(ev.data.state)) reload();
+      else if (ev.type === 'job' && ev.data && ['backup', 'restore', 'backup_verify'].includes(ev.data.kind) && ['done', 'failed'].includes(ev.data.state)) reload();
       else if (ev.type === 'config') reload();
     },
   };

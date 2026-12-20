@@ -3,7 +3,7 @@
 // Fallback chain: current language → English → caller-supplied fallback text → key.
 
 export const NAMESPACES = ['core', 'dashboard', 'setup', 'settings', 'mods', 'updates', 'servers',
-  'players', 'console', 'backups', 'schedules', 'logs', 'doctor', 'notifications', 'cluster', 'appsettings', 'backend_b'];
+  'players', 'console', 'backups', 'schedules', 'logs', 'doctor', 'notifications', 'cluster', 'appsettings', 'backend_b', 'trial', 'fleet'];
 
 const dicts = {de: {}, en: {}};
 let current = 'en';

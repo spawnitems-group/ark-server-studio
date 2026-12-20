@@ -1,0 +1,141 @@
+{
+ "nav": {
+  "fleet": "Remote management"
+ },
+ "fleet": {
+  "title": "Remote management",
+  "lead": "Manage multiple server PCs on a private network or VPN.",
+  "sim": "Simulation on this PC. Connections are limited to 127.0.0.1.",
+  "refresh": "Refresh",
+  "add": "Connect PC",
+  "retry": "Try again",
+  "loadFailed": "Could not refresh the overview. Check that Studio is running.",
+  "enabled": "Enabled",
+  "unavailable": "Unavailable",
+  "disabled": "Off",
+  "saved": "Changes saved",
+  "nameRequired": "Enter a name of up to 48 characters.",
+  "welcome": {
+   "title": "Your first server PC",
+   "body": "On the server PC, open Remote management, enable access and create an invitation. Then paste the code here.",
+   "note": "You can leave access to this PC off while managing other PCs."
+  },
+  "host": {
+   "title": "This PC",
+   "enable": "Set up access",
+   "settings": "Settings",
+   "enabled": "Remote access enabled",
+   "save": "Apply",
+   "disable": "Disable access",
+   "disableHint": "Other PCs will lose access to this PC. Their permissions are kept for when you enable access again.",
+   "intro": "Want to manage these servers from another PC? Enable access and invite each PC separately.",
+   "explain": "Invite a trusted PC. Choose what each device can do.",
+   "configure": "Remote access to this PC",
+   "ip": "Private IPv4 address",
+   "ipHint": "Choose the LAN or VPN address other PCs can reach. If you change it, you’ll need to reconnect those PCs.",
+   "noIP": "No private address found. Connect this PC to a private network or VPN and refresh the overview.",
+   "port": "TCP port",
+   "portHint": "Choose an unused port between 1025 and 65535. The default is 8515.",
+   "simSafe": "In simulation, access is limited to this PC.",
+   "safe": "Use only on trusted private networks and VPNs. Do not forward the port on your router. Studio does not open firewall ports.",
+   "firewall": "If Windows blocks the connection, allow the selected TCP port only from the controlling PC’s private IP address. Do not set up port forwarding."
+  },
+  "role": {
+   "title": "Permission for the invited PC",
+   "read": "View only",
+   "control": "Control",
+   "readHint": "The invited PC can view server names, maps, player counts and status. It cannot run commands.",
+   "controlHint": "The invited PC can also start, gracefully stop and back up all servers on this device."
+  },
+  "clients": {
+   "title": "Authorized PCs",
+   "none": "No other PCs have been granted access.",
+   "revoke": "Revoke",
+   "aria": "Revoke access for {name}",
+   "warning": "This PC will lose its permission and need a new invitation to reconnect."
+  },
+  "invite": {
+   "make": "Invite PC",
+   "warning": "Valid for one PC for five minutes. Whoever redeems it keeps access until you revoke it.",
+   "replace": "Creating a new invitation replaces the current code.",
+   "create": "Create code",
+   "title": "Invitation ready",
+   "until": "Code valid until {time}",
+   "left": "Valid for {time}",
+   "expired": "The code expired. Create a new invitation.",
+   "claimed": "Invitation redeemed. You can revoke access under Authorized PCs.",
+   "ended": "The code is no longer valid.",
+   "code": "Invitation code",
+   "copy": "Copy code",
+   "copyHint": "On the other PC, paste the code under Remote management → Connect PC.",
+   "secret": "Treat this code like a password. It’s only shown here. Closing this window leaves it valid until it expires or you revoke it.",
+   "revoke": "Revoke code",
+   "revokeHint": "This invalidates the current code. PCs already connected keep their permissions."
+  },
+  "addPeer": {
+   "example": "e.g. Basement ARK",
+   "ownExample": "e.g. Gaming laptop",
+   "name": "Server PC name",
+   "nameHelp": "This is how the PC will appear here.",
+   "own": "This PC’s name",
+   "ownHelp": "The server PC’s operator will see this name.",
+   "help": "Only use codes from trusted server PCs. Check the address and permission before connecting.",
+   "submit": "Connect",
+   "success": "Server PC connected"
+  },
+  "peer": {
+   "refresh": "Refresh {name}",
+   "remove": "Remove {name}",
+   "forget": "Remove PC",
+   "forgetHint": "This removes the connection on this device. The servers keep running. You’ll need a new invitation to reconnect.",
+   "auto": "Auto-refresh",
+   "checking": "Connecting…",
+   "offline": "Unavailable",
+   "online": "Connected",
+   "checked": "Checked at {time}",
+   "empty": "No servers are set up on this PC yet."
+  },
+  "action": {
+   "start": "Start",
+   "stop": "Stop",
+   "backup": "Back up",
+   "startTitle": "Start this remote server?",
+   "stopTitle": "Stop this remote server?",
+   "backupTitle": "Create a backup on the server PC?",
+   "startHelp": "The server will start on the selected PC with its saved settings.",
+   "stopHelp": "Studio requests a save and a graceful shutdown. It will not force the process to close.",
+   "backupHelp": "The backup stays on the server PC. You can verify it there under Backups.",
+   "countdown": "Warn players before stopping",
+   "now": "Stop now",
+   "minutes": "{n} min",
+   "accepted": "{name} accepted the request.",
+   "changed": "The server status changed. Refresh the overview before continuing.",
+   "aria": "{action} · {server} on {name}"
+  },
+  "job": {
+   "task": "Task",
+   "queued": "Queued",
+   "running": "Running",
+   "failed": "Failed",
+   "done": "Done",
+   "cancelled": "Cancelled",
+   "busy": "Busy"
+  },
+  "error": {
+   "unsupported": "Remote management requires the Windows build of Studio with TLS 1.3 and protected key storage.",
+   "invalid": "Check the names, address, port and selected action.",
+   "busy": "This PC is busy or has reached its connection limit. Check connected devices and active tasks.",
+   "offline": "Check that Studio is running on the other PC, access is enabled and the private network or VPN is connected.",
+   "disabled": "Remote access is disabled on this PC.",
+   "denied": "Access denied. Check permissions on the server PC and reconnect it if necessary.",
+   "invite": "Check the code and simulation mode. Get a new invitation if this code has expired or was already used.",
+   "exists": "This PC is already connected.",
+   "missing": "This connection no longer exists. Refresh the overview.",
+   "storage": "Protected key storage is unavailable. Check your Windows account.",
+   "bind": "The address or port is unavailable. Check your network and select a free port.",
+   "timeout": "No response in time. Check the status before sending the request again.",
+   "failed": "Connection failed. Check the server PC’s status before trying again."
+  },
+  "firstRun": "Manage a different server PC"
+ }
+}

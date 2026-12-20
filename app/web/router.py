@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
-API_MODULES = ["api_app", "api_settings", "api_servers", "api_engine_b", "api_ops"]
+API_MODULES = ["api_app", "api_settings", "api_servers", "api_engine_b", "api_ops", "fleet", "backup_trial"]
 
 
 class ApiError(Exception):

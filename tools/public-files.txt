@@ -16,6 +16,8 @@ app/api_engine_b.py
 app/api_ops.py
 app/api_servers.py
 app/api_settings.py
+app/backup_mods.py
+app/backup_trial.py
 app/backups.py
 app/binding.py
 app/catalog.py
@@ -24,6 +26,7 @@ app/config_store.py
 app/discord.py
 app/doctor.py
 app/events.py
+app/fleet.py
 app/instance.py
 app/jobs.py
 app/log.py
@@ -84,10 +87,11 @@ data/presets.json
 data/settings_catalog.json
 docs/CODE_SIGNING_POLICY.md
 docs/release_notes/RELEASE_NOTES_v2.0.1.md
+docs/release_notes/RELEASE_NOTES_v2.1.0.md
 docs/screenshots/dashboard.png
-docs/screenshots/settings.png
-docs/screenshots/mods.png
 docs/screenshots/logs.png
+docs/screenshots/mods.png
+docs/screenshots/settings.png
 pkg/ArkServerStudio.spec
 pkg/appinfo.py
 pkg/build.bat
@@ -102,6 +106,7 @@ tests/_core_helpers.py
 tests/engine_b_fakes.py
 tests/frontend/acceptance.test.mjs
 tests/frontend/doctor.test.mjs
+tests/frontend/fleet.test.mjs
 tests/frontend/join.test.mjs
 tests/frontend/live-log.test.mjs
 tests/frontend/stop.test.mjs
@@ -112,6 +117,8 @@ tests/golden_settings/GameUserSettings_utf16.ini
 tests/golden_settings/Game_asa.ini
 tests/ops_fakes.py
 tests/run_all.py
+tests/test_backup_mods.py
+tests/test_backup_trial.py
 tests/test_binding.py
 tests/test_core_config_migrate.py
 tests/test_core_config_store.py
@@ -129,6 +136,7 @@ tests/test_engine_b_api.py
 tests/test_engine_b_mods.py
 tests/test_engine_b_network.py
 tests/test_engine_b_players.py
+tests/test_fleet.py
 tests/test_network_doctor.py
 tests/test_ops_analyzer_doctor.py
 tests/test_ops_api.py
@@ -156,6 +164,8 @@ tools/release_oneclick.py
 tools/release_project.json
 tools/test_release_oneclick.py
 web/css/app.css
+web/css/backup_mods.css
+web/css/fleet.css
 web/css/pages_a.css
 web/css/pages_b.css
 web/css/shell.css
@@ -167,6 +177,7 @@ web/i18n/de/console.json
 web/i18n/de/core.json
 web/i18n/de/dashboard.json
 web/i18n/de/doctor.json
+web/i18n/de/fleet.json
 web/i18n/de/logs.json
 web/i18n/de/mods.json
 web/i18n/de/notifications.json
@@ -175,6 +186,7 @@ web/i18n/de/schedules.json
 web/i18n/de/servers.json
 web/i18n/de/settings.json
 web/i18n/de/setup.json
+web/i18n/de/trial.json
 web/i18n/de/updates.json
 web/i18n/en/appsettings.json
 web/i18n/en/backend_b.json
@@ -184,6 +196,7 @@ web/i18n/en/console.json
 web/i18n/en/core.json
 web/i18n/en/dashboard.json
 web/i18n/en/doctor.json
+web/i18n/en/fleet.json
 web/i18n/en/logs.json
 web/i18n/en/mods.json
 web/i18n/en/notifications.json
@@ -192,6 +205,7 @@ web/i18n/en/schedules.json
 web/i18n/en/servers.json
 web/i18n/en/settings.json
 web/i18n/en/setup.json
+web/i18n/en/trial.json
 web/i18n/en/updates.json
 web/index.html
 web/js/actions.js
@@ -205,11 +219,14 @@ web/js/join.js
 web/js/live-log.js
 web/js/pages/appsettings.js
 web/js/pages/b_common.js
+web/js/pages/backup_mods.js
+web/js/pages/backup_trial.js
 web/js/pages/backups.js
 web/js/pages/cluster.js
 web/js/pages/console.js
 web/js/pages/dashboard.js
 web/js/pages/doctor.js
+web/js/pages/fleet.js
 web/js/pages/index.js
 web/js/pages/logs.js
 web/js/pages/mods.js

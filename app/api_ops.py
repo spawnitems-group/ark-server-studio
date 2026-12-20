@@ -59,6 +59,17 @@ def create_backup(req):
     return {"job": U.job_dict(job)}
 
 
+@route("GET", "/api/backups/{bid}/mods")
+def backup_mods(req):
+    return _call(_svc("backups").compare_mods, req.params["bid"])
+
+
+@route("POST", "/api/backups/{bid}/verify")
+def verify_backup(req):
+    job = _call(_svc("backups").verify, req.params["bid"])
+    return {"job": U.job_dict(job)}
+
+
 @route("POST", "/api/backups/{bid}/restore")
 def restore_backup(req):
     b = req.json if isinstance(req.json, dict) else {}

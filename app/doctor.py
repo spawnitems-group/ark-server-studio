@@ -1179,8 +1179,7 @@ class Doctor:
         if bk is not None:
             for s in self.store.servers():
                 try:
-                    from .backups import apply_retention
-                    for b in apply_retention(bk.config_for(s["id"])):
+                    for b in bk.cleanup(s["id"]):
                         freed += b.size
                 except Exception:  # noqa: BLE001
                     pass

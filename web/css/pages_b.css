@@ -91,6 +91,9 @@
 .pg-backups .bk-note{color:var(--text-2);max-width:320px}
 .pg-backups .bk-lock{display:inline-grid;place-items:center;color:var(--text-3)}
 .pg-backups .bk-acts{justify-content:flex-end;flex-wrap:nowrap}
+.pg-backups .bk-report:empty{display:none}
+.pg-backups .bk-report .b-body{min-width:0;overflow-wrap:anywhere}
+.pg-backups .bk-report .hint{margin-top:5px;line-height:1.55}
 .pg-backups .bk-bad{color:var(--danger);display:inline-flex;align-items:center;gap:4px}
 .pg-backups .bk-jobcard .card-b{display:flex;flex-direction:column;gap:10px}
 .bk-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}

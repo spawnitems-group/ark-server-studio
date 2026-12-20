@@ -3,6 +3,7 @@ crash detection → adoption after a manager restart → safe mode → patch-day
 → cluster start/stop → countdown cancel → port conflict → HTTP handlers."""
 import json
 import os
+import secrets
 import socket
 import sys
 import tempfile
@@ -15,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.update(FAKE_ASA_STARTUP_S="1.2", FAKE_STEAMCMD_SECONDS="0.4", FAKE_ASA_EXIT_DELAY="0.4",
                   FAKE_ASA_PLAYER_TICK="0.3", FAKE_ASA_SAVE_S="0.1")
 
-from app import services  # noqa: E402
+from app import ports, services  # noqa: E402
 from app.config_store import ConfigStore  # noqa: E402
 from app.jobs import JOBS  # noqa: E402
 from app.manager import Manager, ManagerError  # noqa: E402
@@ -50,6 +51,18 @@ class SimFlow(unittest.TestCase):
         cls.iid = out["install"]["id"]
         cls.install_job = JOBS.get(out["job"]["id"])
         cls.install_job.wait(60)
+        cls.assign_test_ports(cls.sid)
+
+    @classmethod
+    def assign_test_ports(cls, sid):
+        # Windows and WSL can forward each other's localhost ports. Keep this
+        # multi-restart fixture off the default game and RCON ports throughout.
+        for _ in range(50):
+            preferred = {"game": 12001 + 2 * secrets.randbelow(4000), "rcon": 31000 + secrets.randbelow(12000)}
+            if ports.suggest(cls.store.servers(), exclude_sid=sid, prefer=preferred) == preferred:
+                cls.m.update_server(sid, {"ports": preferred})
+                return
+        raise RuntimeError("no isolated ports available for simulation")
 
     @classmethod
     def tearDownClass(cls):
@@ -278,6 +291,7 @@ class SimFlow(unittest.TestCase):
     def test_09_cluster_start_stop_all(self):
         res = self.m.create_server("Sim Scorched", "ScorchedEarth_WP", install=self.iid)
         sid2 = res["server"]["id"]
+        self.assign_test_ports(sid2)
         self.assertNotEqual(res["server"]["ports"]["game"], self.store.server(self.sid)["ports"]["game"])
         cl = self.m.create_cluster("Sim Cluster", members=[self.sid, sid2], dir=str(self.d / "clusters"))
         self.m.update_cluster(cl["id"], {"start_gap_s": 0})

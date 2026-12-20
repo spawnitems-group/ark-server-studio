@@ -140,16 +140,32 @@ Alles kostenlos, ohne Pro-Version. Die Oberfläche ist auf Deutsch und Englisch 
 
 ## Backups
 
+**Vor dem Wiederherstellen** zeigt der Mod-Vergleich, ob Projekte fehlen, neu hinzugekommen sind oder in einer anderen Reihenfolge starten. Aktive und passive Mods werden getrennt verglichen. Das Studio vergleicht lokal bekannte CurseForge-Datei-IDs. Bei älteren Backups können Versionsangaben fehlen. Das Studio lädt keine alten Mod-Versionen aus dem Backup. Bei Bedarf kannst du den Server nach dem Einspielen gestoppt lassen.
+
+**Backups → Weitere Aktionen → Probestart** kopiert die installierten Serverdateien und den geprüften Spielstand in einen temporären Ordner. Dafür brauchst du Platz für eine weitere Installation und genügend freien RAM. Der Test verwendet deine aktuelle Mod-Auswahl, frische Einstellungen, eigene Ports und Passwörter. RCON und Cluster-Transfers sind deaktiviert. Verwende ausschließlich vertrauenswürdige lokale Installationen und Mods. ARK kann Onlinedienste aufrufen und Mods herunterladen. Nach dem Startsignal oder Abbruch beendet das Studio die Kopie und entfernt den temporären Ordner. Der Test bestätigt keinen Spielerbeitritt.
+
 - **Automatisch** (Standard: stündlich), **vor jedem Update**, **beim Stoppen** und jederzeit per Knopf.
-- Vor dem Sichern wird `SaveWorld` ausgelöst und abgewartet. Jede Sicherung wird mit Prüfsummen und einem Datenbank-Check verifiziert.
+- Bei laufendem Server fordert das Studio vor der Kopie einen Spielstand an. Wenn der Server das Speichern nicht bestätigt, zeigt das Studio einen Hinweis.
+- **Prüfen** liest jede Datei im ZIP und vergleicht Größe und SHA-256-Prüfsumme mit dem Manifest. Das geht bei laufendem Server. Der Prüfstatus gilt für die aktuelle Sitzung. Ob die Welt mit deinen Mods startet, zeigt ein Probestart.
 - Gesichert werden Spielstände (Welt, Spieler, Stämme), die Server-INIs, bei Clustern die Cluster-Daten und die Studio-Konfiguration.
   Mods werden nicht gesichert, weil sie neu heruntergeladen werden.
 - **Aufbewahrung:** die letzten 24 Sicherungen, dazu eine pro Tag (7 Tage) und eine pro Woche (4 Wochen). Manuelle Sicherungen und
   Sicherungen vor Updates oder Wiederherstellungen werden nie automatisch gelöscht.
-- **Wiederherstellen mit Sicherheitsnetz:** Vor jeder Wiederherstellung wird der aktuelle Stand gesichert. Bei Fehlern wird alles zurückgerollt.
+- **Wiederherstellen** prüft das Archiv und den Platz für die Sicherheitskopie vor dem Serverstopp. Die INI-Dateien und Cluster-Transfers kannst du separat auswählen. Stoppe vor dem Einspielen von Transfers alle anderen Server im Cluster.
+- Ist die bisherige Welt unvollständig oder als SQLite-Datenbank beschädigt, bewahrt das Studio eine geschützte Kopie zur manuellen Rettung auf. Bei einer unvollständigen Rücksicherung bleibt der Server gestoppt.
+- Bei einem gemeinsamen Backup-Ordner räumt das Studio nur eigene Archive auf. Ältere ZIPs ohne Serverkennung werden nicht automatisch gelöscht.
 - Speicherort pro Server frei wählbar, z. B. eine zweite Festplatte. Hinweis: Backups enthalten Passwörter, also bitte nicht öffentlich teilen.
 
 ---
+
+## Fernverwaltung über LAN oder VPN
+
+1. Starte Studio auf beiden Windows-PCs. Am Server-PC öffnest du **Fernverwaltung → Zugriff einrichten**. Wähle die private IPv4-Adresse und einen freien TCP-Port. Der Standard ist 8515. Der Zugriff ist anfangs ausgeschaltet.
+2. Erstelle unter **PC einladen** einen Code. **Lesen** zeigt den Status aller verwalteten Server. **Steuern** erlaubt zusätzlich Start, regulären Stopp mit optionaler Vorwarnung und manuelle Sicherungen. Gib die Einladung nur über einen vertraulichen Weg weiter. Sie gilt fünf Minuten und genau einmal.
+3. Am zweiten PC wählst du **Fernverwaltung → PC verbinden**. Gib den Code und die Namen der PCs ein. Auf einem neuen PC kannst du direkt im Einrichtungsassistenten die Fernverwaltung wählen, ohne einen Server zu installieren.
+4. Zum dauerhaften Sperren entziehst du dem PC auf dem Server-PC die Berechtigung. Das Abschalten des Zugriffs pausiert alle Verbindungen. Beim Wiedereinschalten gelten vorhandene Berechtigungen weiter.
+
+Nutze ein vertrauenswürdiges privates Netzwerk oder VPN. Keine Portweiterleitung am Router einrichten. Falls die Windows-Firewall blockiert, schränke die Freigabe auf das private Netz und die IP des steuernden PCs ein. Die Studio-Weboberfläche und RCON werden über die Funktion nicht freigegeben. Die PC-Verbindung nutzt TLS 1.3 mit separaten Schlüsseln. Studio speichert sie unter Windows für das aktuelle Benutzerkonto geschützt und getrennt vom Konfigurationsexport. Der Quellbetrieb benötigt hierfür Python ab 3.13 mit TLS-PSK-Unterstützung.
 
 ## Automatisierung
 
@@ -346,7 +362,12 @@ kill only that PID), and graceful server shutdown when the app closes. Also incl
   "Explain" crash analyzer.
 - **Mods:** add by CurseForge ID or URL, with metadata and update detection.
 - **Servers and clusters:** multiple servers with automatic ports, shared installs and a **cluster** wizard with consistency checks.
-- **Backups:** verified backups (scheduled, before updates, on stop), GFS retention, and a safe restore.
+- **Backups** run on a schedule, before updates and on shutdown. Shared folders use per-server retention. Archives without an owner stay untouched during cleanup.
+- **Compare mods** before restoring. Review missing or additional projects, active and passive lists, load order and available CurseForge file IDs. Older backups may lack version information. You can leave the server stopped after restoring.
+- **Trial start** runs a verified save in a temporary installation with the current mod list, fresh settings, separate ports and no RCON or cluster transfers. Allow space and RAM for a second installation. Use trusted servers and mods only. ARK can contact online services and download mods. Startup does not prove that a player can join.
+- **Remote management** connects Windows PCs over a trusted LAN or VPN. On the host, enable access on a private IPv4 address (default TCP 8515). Create a read-only or control invitation and share it privately. Use **Connect PC** on the controller within five minutes. Each code works once. Control allows starting, graceful shutdown and backups for all servers. Revoke a PC on the host to remove its permissions. Disabling access pauses connections and retains paired PCs. Do not forward the port on a router. The local web interface stays private. Studio uses TLS 1.3 PSK and Windows user-scoped key protection. Running this feature from source requires Python 3.13+ with TLS-PSK support.
+- **Verify** checks the ZIP, file sizes and SHA-256 checksums while the server runs. The result is shown for the current session. A test launch is still needed to check compatibility with your mods.
+- **Restore** checks the archive and available disk space before shutdown. Select INI files and cluster transfers separately. Stop other cluster servers before restoring transfers. Damaged or incomplete live saves are preserved for manual recovery when possible. Keep ZIPs private because INI files may contain passwords.
 - **Automation:** time-of-day schedules with in-game countdown (DE/EN), auto-update, crash/hang watchdog with crash-loop guard,
   and restart-when-empty.
 - **Notifications and Doctor:** Discord webhooks, and a **Doctor** with one-click fixes for "friends can't find my server".

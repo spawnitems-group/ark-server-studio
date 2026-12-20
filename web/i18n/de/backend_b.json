@@ -32,14 +32,18 @@
    "failed": "Das Backup ist fehlgeschlagen: {error}",
    "no_save": "Noch kein Spielstand gefunden - starte den Server einmal, damit er seine Welt anlegt.",
    "not_found": "Dieses Backup existiert nicht mehr.",
-   "restore_failed": "Wiederherstellen fehlgeschlagen - deine vorherige Welt wurde zurückgelegt. ({error})",
+   "restore_failed": "Wiederherstellung fehlgeschlagen ({error}).",
    "save_changing": "Der Spielstand hat sich beim Kopieren ständig geändert. Versuche es in einer Minute erneut.",
    "server_running": "Der Server läuft. Stoppe ihn zuerst - oder lass den Manager das für dich machen.",
    "stop_failed": "Der Server konnte nicht gestoppt werden, deshalb wurde nichts wiederhergestellt.",
    "unknown_server": "Unbekannter Server.",
    "unsafe_archive": "Das Backup-Archiv enthält einen unsicheren Dateipfad und wurde abgelehnt.",
    "wrong_map": "Dieses Backup ist für die Karte {backup_map}, der Server nutzt aber {map}.",
-   "zip_failed": "Das Backup-Archiv konnte nicht geprüft werden ({file})."
+   "zip_failed": "Das Backup-Archiv konnte nicht geprüft werden ({file}).",
+   "cluster_busy": "Stoppe vor dem Wiederherstellen der Transfers die anderen Server im Cluster.",
+   "rollback": "Rücksicherung unvollständig. Lass den Server gestoppt und prüfe die Sicherheitskopie und die .restore-old-Ordner.",
+   "overlap": "Wähle einen Backup-Ordner außerhalb der Spielstand-, Konfigurations- und Clusterordner.",
+   "recovery_only": "Diese Kopie enthält eine unvollständige oder beschädigte Welt. Lade sie zur manuellen Rettung herunter."
   },
   "label": {
    "auto": "Automatisch",
@@ -60,7 +64,8 @@
    "stopping": "Server wird gestoppt…",
    "swapping": "Backup wird eingespielt…",
    "verifying": "Kopie wird geprüft…",
-   "zipping": "Backup wird gepackt…"
+   "zipping": "Backup wird gepackt…",
+   "check": "Dateien und SHA-256-Prüfsummen werden geprüft…"
   }
  },
  "bisect": {
@@ -462,8 +467,8 @@
    "done": "Backup erstellt ({size_mb} MB).",
    "failed": "Backup fehlgeschlagen: {error}",
    "low_disk": "Wenig Speicherplatz auf dem Backup-Laufwerk: {free_gb} GB frei.",
-   "restore_failed": "Wiederherstellen fehlgeschlagen - nichts ging verloren: {error}",
-   "restored": "Backup wiederhergestellt. Deine vorherige Welt wurde als geschütztes Backup gesichert.",
+   "restore_failed": "Wiederherstellung fehlgeschlagen ({error}).",
+   "restored": "Backup wiederhergestellt.",
    "unconfirmed": "Backup erstellt, aber der Server hat das Speichern nicht bestätigt - es enthält den zuletzt gespeicherten Stand."
   },
   "watchdog": {

@@ -38,9 +38,10 @@
   "invalid": "Damaged archive",
   "job": {
    "backup": "Backing up your world…",
-   "restore": "Restoring your world…"
+   "restore": "Restoring your world…",
+   "backup_verify": "Checking backup…"
   },
-  "lead": "Your world is saved automatically. Restore any point in time with two clicks – we always make a safety copy first.",
+  "lead": "Check a backup while your server runs or restore a previous save.",
   "more": "More actions for the backup from {date}",
   "note": "Note (optional)",
   "noteHint": "e.g. Before the big boss fight",
@@ -57,12 +58,12 @@
   "rs": {
    "ack": "I understand that {time} of progress will be replaced",
    "cluster": "Also restore cluster transfers",
-   "clusterHint": "Characters, dinos and items that were uploaded for travel.",
+   "clusterHint": "Affects every map in the cluster. Stop the other servers first.",
    "config": "Also restore the server settings from then",
-   "configHint": "Off: only the world (save files) is restored.",
+   "configHint": "Replaces backed-up INI files, including any passwords stored in them.",
    "confirm": "Restore world",
-   "duration": "Takes about 2–5 minutes",
-   "keep": "settings and mods stay as they are now.",
+   "duration": "Time depends on backup size and drive speed.",
+   "keep": "By default, only the world is restored.",
    "lost": "Everything that happened after this point – {time} of progress – will be replaced for all players.",
    "lostNone": "This backup is only a few moments old.",
    "min": "{n} min",
@@ -73,11 +74,12 @@
     "other": "{n} players are warned and the server stops (the world is saved)."
    },
    "step1Stopped": "The server is stopped – nothing to warn.",
-   "step2": "of the current world is created – you can undo this restore.",
+   "step2": "protects your current save if one exists.",
    "step3Running": "The backup from {date} is restored and the server starts again.",
    "step3Stopped": "The backup from {date} is restored. Start the server when you’re ready.",
    "title": "Restore the world from {date}?",
-   "warn": "Warn players before stopping"
+   "warn": "Warn players before stopping",
+   "verify": "The archive, checksums and free space are checked first. If a check fails, the process stops here."
   },
   "set": {
    "beforeUpdate": "Back up before updates",
@@ -123,7 +125,7 @@
    "min": "min",
    "minAgo": "min ago",
    "next": "Next backup",
-   "none": "No backup yet",
+   "none": "No usable backup",
    "off": "Off",
    "paused": "Paused",
    "soon": "soon",
@@ -139,7 +141,7 @@
    "deleted": "Backup deleted",
    "downloading": "Preparing download…",
    "failed": "Backup failed",
-   "restoreFailed": "Restore failed – nothing was lost",
+   "restoreFailed": "Restore failed",
    "restoreStarted": "Restore started – you can follow the progress here.",
    "restored": "World restored. Your previous world was kept as a protected backup.",
    "settingsSaved": "Backup settings saved",
@@ -155,6 +157,58 @@
    "scheduled": "Scheduled"
   },
   "unconfirmed": "Last saved state (server didn’t confirm the save)",
-  "undoRestore": "Undo restore"
+  "undoRestore": "Undo restore",
+  "check": {
+   "action": "Verify",
+   "from": "Verify backup from {date}",
+   "hint": "Check files and checksums without stopping the server",
+   "total": "Files: {files} · Unpacked: {size} · Player profiles: {profiles} · Tribes: {tribes}",
+   "success": "All files present and SHA-256 checksums match",
+   "limit": "Only a test launch can confirm that the world loads with your current mods.",
+   "failed": "Backup verification failed",
+   "retry": "The check made no changes. You can try another backup.",
+   "private": "Keep this backup private",
+   "privateHint": "The ZIP may contain server and admin passwords in INI files. Save it in a private location.",
+   "valid": "Verified",
+   "recovery": "Manual recovery only",
+   "preserved": "The previous save was incomplete or damaged. A protected copy is available for manual recovery."
+  },
+  "mods": {
+   "title": "Compare mods",
+   "manage": "Manage mods",
+   "details": "Mods in the backup and the current configuration",
+   "file": "File {id}",
+   "noFile": "File version unknown",
+   "absent": "Not configured",
+   "id": "Mod {id}",
+   "before": "In backup",
+   "now": "Next launch",
+   "active": "Active",
+   "passive": "Passive",
+   "unavailable": "Mod comparison unavailable",
+   "noData": "A complete mod list is unavailable. Check which mods the world requires before starting. The current selection stays in place.",
+   "empty": "Neither configuration includes any mods.",
+   "changed": "Mods with differences · {n} of {total}",
+   "partial": "The mod list and load order match. Some file versions are unknown.",
+   "match": "Mod list, load order and file IDs match.",
+   "risk": "Missing mods may cause items or structures to disappear when the world loads. Review your selection before starting.",
+   "totals": "Backup · {old}  /  Next launch · {now}",
+   "legacy": "This older backup has no installed file versions.",
+   "scope": "This compares configured mods and locally recorded CurseForge file IDs. Restoring keeps the current mod selection.",
+   "loading": "Comparing mods…",
+   "refresh": "The mod selection or a file version changed. Review the new comparison and confirm again.",
+   "failed": "Unable to read mod data",
+   "retry": "Retry",
+   "flag": {
+    "missing": "Missing now",
+    "extra": "Added",
+    "mode": "Mode changed",
+    "order": "Reordered",
+    "version": "File ID changed",
+    "unknown": "Unknown version"
+   },
+   "stayStopped": "Keep the server stopped after restore",
+   "stayStoppedHint": "Add missing mods and adjust their order before starting the server yourself."
+  }
  }
 }

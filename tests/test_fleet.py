@@ -1,0 +1,202 @@
+"""Real TLS round trips on loopback, with a temporary studio and fake game server."""
+import json
+import os
+import secrets
+import socket
+import ssl
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ops_fakes import Env  # noqa: E402
+
+from app import fleet as f  # noqa: E402
+from app import services  # noqa: E402
+from app.backups import BackupService  # noqa: E402
+from app.web.router import ApiError, Request, match  # noqa: E402
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+class Restrictions(unittest.TestCase):
+    def test_allowed_addresses(self):
+        for addr in ("127.0.0.1", "localhost", "::1", "0.0.0.0", "169.254.0.1", "example.org",
+                     "192.0.2.3", "100.128.0.1", "172.32.0.1", "[::]", "010.0.0.1", "10.0.0.1:8515"):
+            self.assertFalse(f._address(addr, False), addr)
+        for addr in ("192.168.3.1", "10.10.0.8", "172.16.0.2", "100.80.1.1"):
+            self.assertTrue(f._address(addr, False))
+            self.assertFalse(f._address(addr, True))
+
+    def test_without_psk_no_plaintext_fallback(self):
+        with patch.object(f.ssl, "HAS_PSK", False, create=True):
+            fleet = f.FleetService(None, None, None, Path("."), sim=True)
+            self.assertFalse(fleet.describe()["supported"])
+            with self.assertRaises(ApiError):
+                fleet.host(True, "127.0.0.1", 8515)
+            self.assertIsNone(fleet.listener)
+
+
+@unittest.skipUnless(getattr(ssl, "HAS_PSK", False), "requires Python 3.13+ and TLS-PSK")
+class FleetTests(unittest.TestCase):
+    def setUp(self):
+        self.e = e = Env()
+        self.addCleanup(e.cleanup)
+        self.bk = BackupService(e.manager, e.store, data_dir=e.data, jobs=e.jobs, bus=e.bus, min_free_bytes=0)
+        self.a, self.b = self.node("agent"), self.node("client")
+        self.sid = e.sid
+        self.port = free_port()
+        self.a.host(True, "127.0.0.1", self.port)
+
+    def node(self, folder):
+        node = f.FleetService(self.e.manager, self.e.store, self.bk, self.e.tmp / folder, sim=True)
+        self.addCleanup(node.stop)
+        return node
+
+    def pair(self, role="control"):
+        code = self.a.invite(role)["code"]
+        self.b.pair("Server A", "PC B", code)
+        return self.b.describe()["peers"][0]["id"]
+
+    def action(self, name):
+        return {"action": name, "server_id": self.sid, "confirm": True}
+
+    def test_actual_status_control_and_revoke(self):
+        ident = self.pair()
+        self.e.manager.rt[self.sid] = {"state": "stopped", "secret": "never return this", "log": "private"}
+        snap = self.b.query(ident)
+        self.assertNotIn("private", json.dumps(snap))
+        self.assertNotIn("secret", json.dumps(snap))
+        self.assertEqual(len(snap["servers"]), 1)
+        backup = self.b.query(ident, self.action("backup"))
+        self.assertTrue(self.e.jobs.get(backup["job"]["id"]).wait(10))
+        self.assertTrue(self.bk.list(self.sid)["backups"][0]["protected"])
+        self.b.query(ident, self.action("start"))
+        self.assertTrue(self.e.manager.is_running(self.sid))
+        self.b.query(ident, {**self.action("stop"), "countdown_min": 5})
+        self.assertEqual(self.e.manager.calls[-1][2]["countdown_min"], 5)
+        self.assertFalse(self.e.manager.is_running(self.sid))
+        self.assertEqual(len(self.b.query(ident)["jobs"]), 3)
+        self.assertNotIn("result", json.dumps(self.b.query(ident)))
+        self.a.remove("clients", ident)
+        with self.assertRaises(ApiError):
+            self.b.query(ident, self.action("start"))
+        self.assertFalse(self.e.manager.is_running(self.sid))
+        self.b.remove("peers", ident)
+        self.assertEqual(self.b.describe()["peers"], [])
+
+    def test_invite_expiry_replay_role_and_cancel(self):
+        code = self.a.invite("read")["code"]
+        with self.assertRaises(ApiError):
+            self.b.pair("A", "B", code.replace("|read|", "|control|"))
+        self.a.invitation["deadline"] = time.monotonic() - 1
+        with self.assertRaises(ApiError):
+            self.b.pair("A", "B", code)
+        code = self.a.invite("read")["code"]
+        with patch.object(services, "fleet", self.a):
+            f.fleet_cancel_invite(None)
+        with self.assertRaises(ApiError):
+            self.b.pair("A", "B", code)
+        code = self.a.invite("read")["code"]
+        self.b.pair("A", "B", code)
+        with self.assertRaises(ApiError):
+            self.node("second").pair("A", "C", code)
+        self.assertEqual(self.a.describe()["host"]["invite_until"], 0)
+
+    def test_read_only_enforced_on_both_sides(self):
+        ident = self.pair("read")
+        self.assertTrue(self.b.query(ident)["servers"])
+        with self.assertRaises(ApiError):
+            self.b.query(ident, self.action("start"))
+        peer = self.b.cfg["peers"][ident]
+        with self.assertRaises(ApiError):
+            f._rpc(peer, {"op": "action", "nonce": secrets.token_hex(16),
+                          **self.action("start"), "countdown_min": 0})
+        self.assertFalse(self.e.manager.calls)
+
+    def test_invalid_actions_and_nonce_replay(self):
+        ident = self.pair()
+        peer = self.b.cfg["peers"][ident]
+        for extra in ({"action": "rcon"}, {"action": "kill"}, {"confirm": 1}, {"confirm": False},
+                      {"countdown_min": -1}, {"countdown_min": True}, {"server_id": "../bad"},
+                      {"server_id": "missing"}, {"allow_kill": True}):
+            with self.assertRaises(ApiError):
+                f._rpc(peer, {"op": "action", "nonce": secrets.token_hex(16),
+                              **self.action("start"), "countdown_min": 0, **extra})
+        self.assertFalse(self.e.manager.calls)
+        msg = {"op": "action", "nonce": secrets.token_hex(16), **self.action("start"), "countdown_min": 0}
+        f._rpc(peer, msg)
+        self.e.manager.running.clear()
+        with self.assertRaises(ApiError):
+            f._rpc(peer, msg)
+        self.assertEqual(self.e.manager.names().count("start"), 1)
+
+    def test_plaintext_wrong_keys_and_shutdown(self):
+        ident = self.pair()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=3) as sock:
+            sock.sendall(b"GET /api/app HTTP/1.1\r\n\r\n")
+            try:
+                self.assertNotIn(b"HTTP", sock.recv(256))
+            except ConnectionResetError:
+                pass
+        peer = self.b.cfg["peers"][ident]
+        with self.assertRaises(ApiError):
+            f._rpc({**peer, "secret": secrets.token_urlsafe(32)}, {"op": "status"})
+        self.assertTrue(self.b.query(ident)["servers"])
+        self.a.host(False)
+        self.assertIsNone(self.a.lookup(None, "unknown"))
+        self.assertFalse(self.a.describe()["host"]["online"])
+        with self.assertRaises(ApiError):
+            self.b.query(ident)
+        self.assertFalse(self.e.manager.calls)
+
+    def test_two_hosts_independent(self):
+        first = self.pair()
+        other = self.node("other")
+        other.host(True, "127.0.0.1", free_port())
+        self.b.pair("C", "B", other.invite("read")["code"])
+        second = self.b.describe()["peers"][1]["id"]
+        self.assertTrue(self.b.query(first)["servers"])
+        self.assertTrue(self.b.query(second)["servers"])
+        self.a.stop()
+        with self.assertRaises(ApiError):
+            self.b.query(first)
+        self.assertTrue(self.b.query(second)["servers"])
+        self.assertFalse(self.b.query(second)["jobs"])
+
+    def test_routes_redaction_and_storage(self):
+        ident = self.pair()
+        for node in (self.a, self.b):
+            with patch.object(services, "fleet", node):
+                fn, params, _ = match("GET", "/api/fleet")
+                view = fn(Request(method="GET", path="/api/fleet", params=params))
+                self.assertNotIn("secret", json.dumps(view))
+                self.assertNotIn(self.a.cfg["clients"][ident]["secret"], json.dumps(view))
+        if os.name == "nt":
+            self.assertNotIn(self.a.cfg["clients"][ident]["secret"].encode(), self.b.path.read_bytes())
+            self.assertTrue(self.node("client").query(ident)["servers"])
+            self.b.path.write_bytes(b"bad")
+            broken = self.node("client")
+            with self.assertRaises(ApiError):
+                broken.describe()
+            self.assertIsNone(broken.listener)
+            self.assertEqual(self.b.path.read_bytes(), b"bad")
+
+    def test_bad_host_and_no_arbitrary_destinations(self):
+        with patch.object(f, "_rpc") as rpc:
+            for address in ("0.0.0.0", "192.168.0.5", "localhost", "::1", "example.org"):
+                with self.assertRaises(ApiError):
+                    self.a.host(True, address, 8515)
+                with self.assertRaises(ApiError):
+                    self.b.pair("A", "B", self.a.invite("control")["code"].replace("127.0.0.1", address))
+            rpc.assert_not_called()
+        for port in (None, -1, "8515", 1024, 65536, False):
+            with self.assertRaises(ApiError):
+                self.a.host(True, "127.0.0.1", port)
+        self.assertEqual(self.a.describe()["host"]["port"], self.port)

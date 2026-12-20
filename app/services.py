@@ -20,6 +20,7 @@ network: Any = None     # network.NetworkService
 doctor: Any = None      # doctor.Doctor
 analyzer: Any = None    # analyzer.Analyzer
 logtail: Any = None     # logtail.LogTailService
+fleet: Any = None       # fleet.FleetService
 sim: bool = False
 data_dir: Any = None    # pathlib.Path of the writable data dir
 http_port: int = 0

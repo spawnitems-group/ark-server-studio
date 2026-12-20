@@ -9,7 +9,7 @@ Part 1 (ported from the tested reference ref_backup.py, public behaviour unchang
   Archive (zip): manifest.json, SavedArks/<Map>/..., Config/WindowsServer/..., Cluster/..., Manager/...
   * Hot backup: RCON SaveWorld -> wait until <map>.ark advanced AND is stable for settle_s -> staged copy
     (re-copy if the source changed) -> sha256 + SQLite quick_check on the COPY -> zip to *.partial -> os.replace.
-  * Restore: server stopped; protected 'pre-restore' backup first; zip-slip-safe extraction; sha256 verified;
+  * Restore: stage and verify safely, then stop the server and make a protected 'pre-restore' backup;
     per-part directory swap with rollback; the server's own rolling snapshots are carried over.
 
 Part 2: BackupService(manager, store) - jobs, per-server locking, listing with url-safe ids, interval backups
@@ -30,10 +30,13 @@ import threading
 import time
 import uuid
 import zipfile
+import zlib
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, Optional
 
+from . import backup_mods
 from . import opsutil as U
 from .opsutil import msg
 
@@ -77,11 +80,21 @@ K_CHECKSUM = msg("backup.error.checksum", "The backup file is damaged (checksum 
 K_BAD_ARCHIVE = msg("backup.error.bad_archive", "This file is not a valid backup of this manager.",
                     "Diese Datei ist kein gültiges Backup dieses Managers.")
 K_FAILED = msg("backup.error.failed", "The backup failed: {error}", "Das Backup ist fehlgeschlagen: {error}")
-K_RESTORE_FAILED = msg("backup.error.restore_failed", "Restore failed - your previous world was put back. ({error})",
-                       "Wiederherstellen fehlgeschlagen - deine vorherige Welt wurde zurückgelegt. ({error})")
+K_RESTORE_FAILED = msg("backup.error.restore_failed", "Restore failed ({error}).",
+                       "Wiederherstellung fehlgeschlagen ({error}).")
 K_NOT_FOUND = msg("backup.error.not_found", "This backup no longer exists.", "Dieses Backup existiert nicht mehr.")
 K_BUSY = msg("backup.error.busy", "A backup or restore is already running for this server.",
              "Für diesen Server läuft bereits ein Backup oder eine Wiederherstellung.")
+K_RECOVERY_ONLY = msg("backup.error.recovery_only",
+                      "This safety copy preserves an incomplete or damaged world. Download it for manual recovery.",
+                      "Diese Kopie enthält eine unvollständige oder beschädigte Welt. Lade sie zur manuellen Rettung herunter.")
+K_ROLLBACK = msg("backup.error.rollback", "Rollback incomplete. Keep the server stopped and inspect the safety copy and .restore-old folders.",
+                 "Rücksicherung unvollständig. Lass den Server gestoppt und prüfe die Sicherheitskopie und die .restore-old-Ordner.")
+K_OVERLAP = msg("backup.error.overlap", "Choose a backup directory outside the save, config and cluster folders.",
+                "Wähle einen Backup-Ordner außerhalb der Spielstand-, Konfigurations- und Clusterordner.")
+K_SHARED_CLUSTER = msg("backup.error.cluster_busy",
+                       "Stop the other servers in this cluster before restoring transfers.",
+                       "Stoppe vor dem Wiederherstellen der Transfers die anderen Server im Cluster.")
 K_UNKNOWN_SERVER = msg("backup.error.unknown_server", "Unknown server.", "Unbekannter Server.")
 
 S_SAVING = msg("backup.step.saving", "Saving the world…", "Welt wird gespeichert…")
@@ -91,6 +104,7 @@ S_ZIPPING = msg("backup.step.zipping", "Packing the backup…", "Backup wird gep
 S_RETENTION = msg("backup.step.retention", "Removing old automatic backups…", "Alte automatische Backups werden aufgeräumt…")
 S_STOPPING = msg("backup.step.stopping", "Stopping the server…", "Server wird gestoppt…")
 S_PRE_RESTORE = msg("backup.step.pre_restore", "Securing the current world first…", "Aktuelle Welt wird vorher gesichert…")
+S_CHECK = msg("backup.step.check", "Checking files and SHA-256 checksums…", "Dateien und SHA-256-Prüfsummen werden geprüft…")
 S_EXTRACT = msg("backup.step.extracting", "Unpacking and checking the backup…", "Backup wird entpackt und geprüft…")
 S_SWAP = msg("backup.step.swapping", "Putting the backup in place…", "Backup wird eingespielt…")
 S_STARTING = msg("backup.step.starting", "Starting the server again…", "Server wird wieder gestartet…")
@@ -101,10 +115,9 @@ T_FAILED = msg("toast.backup.failed", "Backup failed: {error}", "Backup fehlgesc
 T_UNCONFIRMED = msg("toast.backup.unconfirmed",
                     "Backup created, but the server did not confirm the save - it contains the last saved state.",
                     "Backup erstellt, aber der Server hat das Speichern nicht bestätigt - es enthält den zuletzt gespeicherten Stand.")
-T_RESTORED = msg("toast.backup.restored", "Backup restored. Your previous world was saved as a protected backup.",
-                 "Backup wiederhergestellt. Deine vorherige Welt wurde als geschütztes Backup gesichert.")
-T_RESTORE_FAILED = msg("toast.backup.restore_failed", "Restore failed - nothing was lost: {error}",
-                       "Wiederherstellen fehlgeschlagen - nichts ging verloren: {error}")
+T_RESTORED = msg("toast.backup.restored", "Backup restored.", "Backup wiederhergestellt.")
+T_RESTORE_FAILED = msg("toast.backup.restore_failed", "Restore failed ({error}).",
+                       "Wiederherstellung fehlgeschlagen ({error}).")
 T_DELETED = msg("toast.backup.deleted", "Backup deleted.", "Backup gelöscht.")
 T_LOW_DISK = msg("toast.backup.low_disk", "Low disk space on the backup drive: {free_gb} GB free.",
                  "Wenig Speicherplatz auf dem Backup-Laufwerk: {free_gb} GB frei.")
@@ -140,6 +153,8 @@ class BackupConfig:
     max_total_bytes: int = 0               # 0 = unlimited
     save_dir_override: Optional[Path] = None    # AltSaveDirectoryName etc. (from Manager.paths)
     config_dir_override: Optional[Path] = None
+    server_id: Optional[str] = None
+    mod_snapshot: Optional[Callable[[], bytes]] = None
 
     @property
     def saved(self) -> Path:
@@ -218,6 +233,13 @@ def collect_sources(cfg: BackupConfig) -> list:
     return out
 
 
+def _check_backup_location(cfg: BackupConfig) -> None:
+    backup = Path(cfg.backup_dir).resolve()
+    for live in (cfg.save_dir, cfg.config_dir, cfg.cluster_dir):
+        if live and backup.is_relative_to(Path(live).resolve()):
+            raise BackupError("backup overlaps live files", K_OVERLAP)
+
+
 def check_disk_space(target_dir: Path, needed: int, reserve: int, disk_usage=shutil.disk_usage) -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
     free = disk_usage(str(target_dir)).free
@@ -286,7 +308,8 @@ def backup_name(map_id: str, when: _dt.datetime, label: str) -> str:
 def create_backup(cfg: BackupConfig, rcon=None, label: str = "auto", clock=None,
                   disk_usage=shutil.disk_usage, extra_manifest: Optional[dict] = None,
                   extra_blobs: Optional[dict] = None,
-                  progress: Optional[Callable[[str, Optional[float]], None]] = None) -> Path:
+                  progress: Optional[Callable[[str, Optional[float]], None]] = None, *,
+                  preserve_damaged: bool = False) -> Path:
     """extra_blobs: {archive name: bytes} written into the archive (e.g. Manager/server.json).
     progress(step_key, percent|None) is called between phases (never raises into the backup)."""
     clock = clock or RealClock()
@@ -298,13 +321,18 @@ def create_backup(cfg: BackupConfig, rcon=None, label: str = "auto", clock=None,
             except Exception:  # noqa: BLE001
                 pass
 
+    _check_backup_location(cfg)
+    if preserve_damaged and (label != "pre-restore" or rcon is not None):
+        raise ValueError("only a stopped pre-restore copy may preserve damaged saves")
     if rcon is not None:
         prog(S_SAVING, 2)
         save_info = save_world_and_wait(cfg, rcon, clock)
     else:
         save_info = {"save_sent": False}
     sources = collect_sources(cfg)
-    if not any(a.startswith("SavedArks/") and a.endswith(".ark") for _, a in sources):
+    recovery_only = not any(a.startswith("SavedArks/") and a.endswith(".ark") and p.stat().st_size
+                            and not _match(a, SERVER_OWN_BACKUPS) for p, a in sources)
+    if recovery_only and not (preserve_damaged and sources):
         raise BackupError(f"Kein Spielstand gefunden / no save found in {cfg.save_dir}", K_NO_SAVE)
     raw = sum(p.stat().st_size for p, _ in sources)
     bdir = Path(cfg.backup_dir)
@@ -316,9 +344,7 @@ def create_backup(cfg: BackupConfig, rcon=None, label: str = "auto", clock=None,
     while final.exists():                                  # two backups in the same second
         n += 1
         final = bdir / backup_name(cfg.map_id, now + _dt.timedelta(seconds=n - 1), label)
-    staging = bdir / (".staging-" + final.stem)
-    if staging.exists():
-        shutil.rmtree(staging)
+    staging = bdir / (".staging-" + uuid.uuid4().hex)
     staging.mkdir(parents=True)
     files_meta = []
     done_bytes = 0
@@ -338,11 +364,20 @@ def create_backup(cfg: BackupConfig, rcon=None, label: str = "auto", clock=None,
             meta = {"path": arc, "size": dst.stat().st_size, "sha256": sha256_file(dst)}
             if arc.endswith(".ark"):
                 prog(S_VERIFYING, None)
-                meta["check"] = verify_ark_copy(dst)
+                try:
+                    meta["check"] = verify_ark_copy(dst)
+                except BackupError as exc:
+                    if not preserve_damaged or exc.key != K_CORRUPT:
+                        raise
+                    recovery_only = True
+                    meta["check"] = "damaged"
             files_meta.append(meta)
             done_bytes += meta["size"]
             prog(S_COPYING, 10 + 60 * done_bytes / max(raw, 1))
-        for arc, blob in (extra_blobs or {}).items():
+        blobs = dict(extra_blobs or {})
+        if cfg.mod_snapshot is not None:
+            blobs[backup_mods.MEMBER] = cfg.mod_snapshot()
+        for arc, blob in blobs.items():
             _safe_member(arc)
             dst = staging / PurePosixPath(arc)
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -351,6 +386,10 @@ def create_backup(cfg: BackupConfig, rcon=None, label: str = "auto", clock=None,
         manifest = {"format": 1, "created": now.isoformat(timespec="seconds"), "label": label,
                     "map": cfg.map_id, "files": files_meta, "save": save_info,
                     **(extra_manifest or {})}
+        if recovery_only:
+            manifest["recovery_only"] = True
+        if cfg.server_id:
+            manifest["server_id"] = cfg.server_id
         prog(S_ZIPPING, 75)
         part = final.with_name(final.name + ".partial")
         with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED,
@@ -442,8 +481,14 @@ def plan_retention(backups: list, keep_last: int, keep_daily: int, keep_weekly: 
     return [b for b in bs if b.path in keep], [b for b in bs if b.path not in keep]
 
 
-def apply_retention(cfg: BackupConfig) -> list:
-    keep, delete = plan_retention(list_backups(cfg.backup_dir, cfg.map_id), cfg.keep_last,
+def apply_retention(cfg: BackupConfig, *, skip=None) -> list:
+    backups = list_backups(cfg.backup_dir, cfg.map_id)
+    if cfg.server_id:
+        # Never purge an unidentifiable, legacy or foreign archive from a shared folder.
+        backups = [b for b in backups if not b.path.is_symlink() and not (skip and skip(b.path))
+                   and (m := read_manifest_safe(b.path)) and m.get("server_id") == cfg.server_id
+                   and m.get("map") == cfg.map_id and m.get("label") == b.label]
+    keep, delete = plan_retention(backups, cfg.keep_last,
                                   cfg.keep_daily, cfg.keep_weekly, cfg.max_total_bytes)
     removed = []
     for b in delete:
@@ -458,32 +503,120 @@ def apply_retention(cfg: BackupConfig) -> list:
 # --------------------------------------------------------------------------- restore
 def _safe_member(name: str) -> PurePosixPath:
     p = PurePosixPath(name)
-    if p.is_absolute() or ".." in p.parts or ":" in name or name.startswith(("/", "\\")) or "\\" in name:
-        raise BackupError(f"unsicherer Pfad im Archiv / unsafe path in archive: {name!r}", K_UNSAFE)
+    if (not p.parts or p.is_absolute() or ".." in p.parts or ":" in name or "\\" in name
+            or str(p) != name or any(part.endswith((" ", ".")) or "\x00" in part
+                                     or (hasattr(os.path, "isreserved") and os.path.isreserved(part))
+                                     for part in p.parts)):
+        raise BackupError("unsafe path in archive", K_UNSAFE)
     return p
+
+
+_ARCHIVE_ERRORS = (KeyError, ValueError, EOFError, RuntimeError, zipfile.BadZipFile, zlib.error, RecursionError)
+
+
+def _read_manifest(z: zipfile.ZipFile) -> dict:
+    if z.getinfo("manifest.json").file_size > 32 * 1024 ** 2:
+        raise BackupError("oversized manifest", K_BAD_ARCHIVE)
+    data = json.loads(z.read("manifest.json"))
+    if not isinstance(data, dict) or data.get("format", 1) != 1 or not isinstance(data.get("map"), str):
+        raise BackupError("invalid format", K_BAD_ARCHIVE)
+    files = data.get("files")
+    if (not isinstance(files, list) or not files or not isinstance(data.get("save", {}), dict)
+            or ("server_id" in data and not isinstance(data["server_id"], str))):
+        raise BackupError("invalid manifest", K_BAD_ARCHIVE)
+    seen = {"manifest.json"}
+    for entry in files:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise BackupError("invalid file record", K_BAD_ARCHIVE)
+        name = entry["path"]
+        _safe_member(name)
+        digest = entry.get("sha256")
+        if (name.casefold() in seen or not isinstance(digest, str)
+                or not re.fullmatch(r"[a-f0-9]{64}", digest)):
+            raise BackupError("invalid or duplicate file record", K_BAD_ARCHIVE)
+        seen.add(name.casefold())
+    members = z.infolist()
+    if len(members) != len(seen) or set(z.namelist()) != {"manifest.json", *(e["path"] for e in files)}:
+        raise BackupError("missing, duplicate or unlisted files", K_BAD_ARCHIVE)
+    for entry in files:
+        info = z.getinfo(entry["path"])
+        if (info.orig_filename != info.filename or info.flag_bits & 1
+                or entry.get("size", info.file_size) != info.file_size):
+            raise BackupError("inconsistent file metadata", K_BAD_ARCHIVE)
+    return data
 
 
 def read_manifest(zip_path: Path) -> dict:
     try:
         with zipfile.ZipFile(zip_path) as z:
-            data = json.loads(z.read("manifest.json"))
-    except (KeyError, ValueError, zipfile.BadZipFile, OSError) as e:
+            return _read_manifest(z)
+    except BackupError:
+        raise
+    except (*_ARCHIVE_ERRORS, OSError) as e:
         raise BackupError(f"not a backup archive: {e}", K_BAD_ARCHIVE) from e
-    if not isinstance(data, dict):
-        raise BackupError("manifest is not an object", K_BAD_ARCHIVE)
-    files = data.get("files")
-    if not isinstance(files, list) or not isinstance(data.get("save", {}), dict):
-        raise BackupError("invalid manifest", K_BAD_ARCHIVE)
-    seen = set()
-    for entry in files:
-        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
-            raise BackupError("invalid file record", K_BAD_ARCHIVE)
-        name = entry["path"]
-        if (not name or str(_safe_member(name)) != name or name.casefold() in seen
-                or not isinstance(entry.get("sha256"), str) or not entry["sha256"]):
-            raise BackupError("invalid or duplicate file record", K_BAD_ARCHIVE)
-        seen.add(name.casefold())
-    return data
+
+
+def verify_backup(cfg: BackupConfig, zip_path: Path, *, staging: Optional[Path] = None,
+                  progress=None, disk_usage=shutil.disk_usage, saves_only: bool = False) -> dict:
+    """Check all files on the same handle. Trials may stage only the game saves."""
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            manifest = _read_manifest(z)
+            if manifest.get("recovery_only"):
+                raise BackupError("manual recovery only", K_RECOVERY_ONLY)
+            if manifest["map"] != cfg.map_id:
+                raise BackupError("wrong map", K_WRONG_MAP, backup_map=manifest["map"], map=cfg.map_id)
+            if cfg.server_id and manifest.get("server_id", cfg.server_id) != cfg.server_id:
+                raise BackupError("foreign backup", K_BAD_ARCHIVE)
+            files = manifest["files"]
+            saves = f"SavedArks/{cfg.map_id}/"
+            config = "Config/WindowsServer/"
+            parts = set()
+            total = profiles = tribes = done = 0
+            for entry in files:
+                name = entry["path"]
+                size = z.getinfo(name).file_size
+                total += size
+                if name.startswith(saves) and "/" not in name[len(saves):]:
+                    if name.endswith(".ark") and size and not _match(name, SERVER_OWN_BACKUPS):
+                        parts.add("saves")
+                    profiles += int(name.endswith(".arkprofile"))
+                    tribes += int(name.endswith(".arktribe"))
+                elif name.startswith(config) and name[len(config):] in CONFIG_FILES:
+                    parts.add("config")
+                elif name.startswith("Cluster/"):
+                    parts.add("cluster")
+                elif not name.startswith("Manager/"):
+                    raise BackupError("unexpected archive path", K_BAD_ARCHIVE)
+            if "saves" not in parts:
+                raise BackupError("missing world", K_BAD_ARCHIVE)
+            if staging is not None:
+                check_disk_space(staging, total, cfg.min_free_bytes, disk_usage)
+            if progress:
+                progress(0)
+            for entry in files:
+                name = entry["path"]
+                dst = None
+                if staging is not None and (not saves_only or name.startswith(saves)):
+                    dst = staging / PurePosixPath(name)
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                digest = hashlib.sha256()
+                with z.open(name) as src, (dst.open("xb") if dst else nullcontext()) as out:
+                    while chunk := src.read(1 << 20):
+                        digest.update(chunk)
+                        if out is not None:
+                            out.write(chunk)
+                        done += len(chunk)
+                        if progress:
+                            progress(done / total)
+                if digest.hexdigest() != entry["sha256"]:
+                    raise BackupError("checksum mismatch", K_CHECKSUM, file=name)
+            return {"files": len(files), "bytes": total, "profiles": profiles, "tribes": tribes,
+                    "parts": sorted(parts)}
+    except BackupError:
+        raise
+    except _ARCHIVE_ERRORS as e:
+        raise BackupError("invalid backup archive", K_BAD_ARCHIVE) from e
 
 
 def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], bool],
@@ -491,7 +624,7 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
                    parts=("saves", "config", "cluster"), clock=None,
                    disk_usage=shutil.disk_usage,
                    progress: Optional[Callable[[str, Optional[float]], None]] = None) -> dict:
-    """Stop -> pre-restore backup -> extract+verify -> swap dirs (rollback on error)."""
+    """Stage and verify before downtime. Then stop, secure the live world and swap."""
     clock = clock or RealClock()
 
     def prog(step, pct=None):
@@ -502,28 +635,18 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
                 pass
 
     zip_path = Path(zip_path)
-    if is_running():
-        if stop_server is None:
-            raise BackupError("Server laeuft - zuerst stoppen / stop the server first", K_RUNNING)
-        stop_server()
-        if is_running():
-            raise BackupError("Server konnte nicht gestoppt werden / could not stop server", K_STOP_FAILED)
-    manifest = read_manifest(zip_path)
-    if manifest.get("map") != cfg.map_id:
-        raise BackupError(f"Backup ist fuer Map {manifest.get('map')}, aktiv ist {cfg.map_id}", K_WRONG_MAP,
-                          backup_map=manifest.get("map"), map=cfg.map_id)
+    if is_running() and stop_server is None:
+        raise BackupError("server running", K_RUNNING)
     pre = None
-    if any(a.startswith("SavedArks/") for _, a in collect_sources(cfg)):
-        prog(S_PRE_RESTORE, 10)
-        pre = create_backup(cfg, rcon=None, label="pre-restore", clock=clock, disk_usage=disk_usage)
-
+    recovery_only = False
     prefix = {"saves": f"SavedArks/{cfg.map_id}/", "config": "Config/WindowsServer/", "cluster": "Cluster/"}
     targets = {"saves": cfg.save_dir, "config": cfg.config_dir,
                "cluster": Path(cfg.cluster_dir) if cfg.cluster_dir else None}
-    staging = Path(cfg.backup_dir) / (".restore-" + zip_path.stem)
-    shutil.rmtree(staging, ignore_errors=True)
+    if not parts or any(part not in targets for part in parts) or len(set(parts)) != len(parts):
+        raise BackupError("invalid restore selection", K_BAD_ARCHIVE)
+    _check_backup_location(cfg)
+    staging = Path(cfg.backup_dir) / (".restore-" + uuid.uuid4().hex)
     staging.mkdir(parents=True)
-    hashes = {m["path"]: m["sha256"] for m in manifest.get("files", []) if isinstance(m, dict) and "path" in m}
     swapped = []
     installed = []
     stamp = uuid.uuid4().hex
@@ -538,28 +661,26 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
         return old
 
     try:
-        prog(S_EXTRACT, 40)
-        with zipfile.ZipFile(zip_path) as z:
-            for info in z.infolist():
-                rel = _safe_member(info.filename)
-                if info.is_dir() or info.filename == "manifest.json":
-                    continue
-                want = hashes.pop(info.filename, None)
-                if not want:
-                    raise BackupError("unlisted or duplicate file", K_BAD_ARCHIVE)
-                dst = staging / rel
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                with z.open(info) as src, open(dst, "wb") as out:
-                    shutil.copyfileobj(src, out, 1 << 20)
-                if sha256_file(dst) != want:
-                    raise BackupError(f"Pruefsumme falsch / checksum mismatch: {info.filename}", K_CHECKSUM,
-                                      file=info.filename)
-        if hashes:
-            raise BackupError("missing archive files", K_BAD_ARCHIVE)
-        if "saves" in parts and not any(
-                m["path"].startswith(prefix["saves"]) and m["path"].endswith(".ark")
-                for m in manifest["files"]):
-            raise BackupError("missing world", K_BAD_ARCHIVE)
+        report = verify_backup(cfg, zip_path, staging=staging, disk_usage=disk_usage,
+                               progress=lambda f: prog(S_EXTRACT, 2 + f * 43))
+        if not any(targets[p] and p in report["parts"] for p in parts):
+            raise BackupError("no selected files", K_BAD_ARCHIVE)
+        current = collect_sources(cfg)
+        if current:
+            check_disk_space(Path(cfg.backup_dir), 2 * sum(p.stat().st_size for p, _ in current),
+                             cfg.min_free_bytes, disk_usage)
+        if is_running():
+            if stop_server is None:
+                raise BackupError("server running", K_RUNNING)
+            prog(S_STOPPING, 50)
+            stop_server()
+            if is_running():
+                raise BackupError("server failed to stop", K_STOP_FAILED)
+        if collect_sources(cfg):
+            prog(S_PRE_RESTORE, 60)
+            pre = create_backup(cfg, rcon=None, label="pre-restore", clock=clock, disk_usage=disk_usage,
+                                preserve_damaged=True)
+            recovery_only = bool(read_manifest(pre).get("recovery_only"))
         if is_running():
             raise BackupError("server running", K_RUNNING)
         prog(S_SWAP, 75)
@@ -583,13 +704,20 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
         if not installed:
             raise BackupError("no selected files", K_BAD_ARCHIVE)
     except Exception:
-        for tgt, old in reversed(swapped):           # rollback
-            if tgt.is_dir():
-                shutil.rmtree(tgt)
-            else:
-                tgt.unlink(missing_ok=True)
-            if old is not None:
-                os.replace(old, tgt)
+        incomplete = False
+        for tgt, old in reversed(swapped):
+            try:
+                if tgt.is_dir():
+                    shutil.rmtree(tgt)
+                else:
+                    tgt.unlink(missing_ok=True)
+                if old is not None:
+                    os.replace(old, tgt)
+            except OSError:
+                incomplete = True
+                _log.exception("Could not roll back restore of %s", tgt)
+        if incomplete:
+            raise BackupError("incomplete restore rollback", K_ROLLBACK)
         raise
     finally:
         shutil.rmtree(staging, ignore_errors=True)
@@ -600,7 +728,7 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
             else:
                 U.safe(old.unlink)
     return {"restored": str(zip_path), "pre_restore_backup": str(pre) if pre else None,
-            "parts": installed}
+            "parts": installed, "pre_recovery_only": recovery_only}
 
 
 # =========================================================================== service
@@ -710,7 +838,8 @@ class BackupService:
                             keep_last=int(b.get("keep_last", 24) or 0), keep_daily=int(b.get("keep_daily", 7) or 0),
                             keep_weekly=int(b.get("keep_weekly", 4) or 0),
                             max_total_bytes=int(float(b.get("max_total_gb", 0) or 0) * 1024 ** 3),
-                            save_dir_override=paths.save_dir, config_dir_override=paths.config_dir)
+                            save_dir_override=paths.save_dir, config_dir_override=paths.config_dir, server_id=sid,
+                            mod_snapshot=lambda: backup_mods.snapshot(srv, root))
 
     def _snapshot_blob(self, sid: str) -> bytes:
         """Manager config of this server (launch parameters, mods, ports) - secrets removed."""
@@ -733,8 +862,9 @@ class BackupService:
         return json.dumps(snap, indent=1, ensure_ascii=False).encode("utf-8")
 
     def _lock_for(self, sid: str) -> threading.Lock:
+        key = os.path.normcase(str(self.backup_dir(sid).resolve()))
         with self._guard:
-            return self._locks.setdefault(sid, threading.Lock())
+            return self._locks.setdefault(key, threading.Lock())
 
     def busy(self, sid: str) -> bool:
         with self._guard:
@@ -749,17 +879,34 @@ class BackupService:
         sid = m["sid"]
         self._server(sid)
         p = self.backup_dir(sid) / (m["stem"] + ".zip")
-        if not p.is_file():
+        if not p.is_file() or p.is_symlink() or self._manifest_brief(p).get("server_id", sid) != sid:
             raise U.OpsError(404, "backup_not_found", K_NOT_FOUND)
         return sid, p
 
     # ------------------------------------------------------------------ list
-    def _manifest_brief(self, p: Path) -> dict:
+    @staticmethod
+    def _archive_key(p: Path):
         try:
             st = p.stat()
+            return (str(p), st.st_ino, st.st_mtime_ns, st.st_size)
         except OSError:
-            return {}
-        key = (str(p), st.st_mtime_ns, st.st_size)
+            return None
+
+    def _remember_check(self, key, ok: bool):
+        # Session-only hint for an unchanged archive. A restore always rechecks every byte.
+        with self._guard:
+            if key in self._manifest_cache:
+                self._manifest_cache[key] = {**self._manifest_cache[key], "verified": ok, "invalid": not ok}
+
+    def _known_bad(self, path: Path) -> bool:
+        key = self._archive_key(path)
+        with self._guard:
+            return bool(self._manifest_cache.get(key, {}).get("invalid"))
+
+    def _manifest_brief(self, p: Path) -> dict:
+        key = self._archive_key(p)
+        if key is None:
+            return {"invalid": True}
         with self._guard:
             hit = self._manifest_cache.get(key)
         if hit is not None:
@@ -768,7 +915,10 @@ class BackupService:
         try:
             m = read_manifest(p)
             save = m.get("save") or {}
-            brief = {"save_confirmed": bool(save.get("save_confirmed")), "hot": bool(save.get("save_sent")),
+            brief = {"recovery_only": bool(m.get("recovery_only")),
+                     "has_config": any(f["path"].startswith("Config/WindowsServer/") for f in m["files"]),
+                     **({"server_id": m["server_id"]} if "server_id" in m else {}),
+                     "save_confirmed": bool(save.get("save_confirmed")), "hot": bool(save.get("save_sent")),
                      "note": str(m.get("note") or "")[:200], "reason": m.get("reason"),
                      "has_cluster": any(str(f.get("path", "")).startswith("Cluster/") for f in m.get("files", [])),
                      "files": len(m.get("files", []))}
@@ -785,10 +935,13 @@ class BackupService:
         d = self.backup_dir(sid)
         items = []
         for b in list_backups(d, U.effective_map(srv)):
+            brief = self._manifest_brief(b.path)
+            if b.path.is_symlink() or brief.get("server_id", sid) != sid:
+                continue
             items.append({"id": make_bid(sid, b.path), "server_id": sid, "file": b.path.name, "size": b.size,
                           "label": b.label, "label_key": f"backup.label.{b.label}", "map": b.map_id,
                           "protected": b.protected, "created": b.when.isoformat(timespec="seconds"),
-                          "created_ts": b.when.timestamp(), **self._manifest_brief(b.path)})
+                          "created_ts": b.when.timestamp(), **brief})
         free = total = None
         try:
             du = self.disk_usage(str(d if d.exists() else _existing_parent(d)))
@@ -819,7 +972,21 @@ class BackupService:
             bs = list_backups(self.backup_dir(sid), U.effective_map(srv))
         except (KeyError, U.OpsError, OSError):
             return None
-        return bs[0].when.timestamp() if bs else None
+        for b in bs:
+            brief = self._manifest_brief(b.path)
+            if not b.path.is_symlink() and brief.get("server_id") == sid and not brief.get("invalid") and not brief.get("recovery_only"):
+                return b.when.timestamp()
+        return None
+
+    def cleanup(self, sid: str) -> list:
+        """Doctor must not purge an archive during a restore or verification."""
+        lock = self._lock_for(sid)
+        if not lock.acquire(blocking=False):
+            return []
+        try:
+            return [] if self.busy(sid) else apply_retention(self.config_for(sid), skip=self._known_bad)
+        finally:
+            lock.release()
 
     # ------------------------------------------------------------------ create
     def create(self, sid: str, label: str = "manual", note: str = "", reason: str = "user", hot: Optional[bool] = None):
@@ -878,7 +1045,7 @@ class BackupService:
                 job.update(progress=96, step=S_RETENTION, message=U.text(S_RETENTION))
             deleted = []
             try:
-                deleted = [b.path.name for b in apply_retention(cfg)]
+                deleted = [b.path.name for b in apply_retention(cfg, skip=self._known_bad)]
             except OSError:
                 _log.exception("retention failed for %s", sid)
             self._last_auto[sid] = self.clock.time()
@@ -905,6 +1072,56 @@ class BackupService:
         if free < 5 * 1024 ** 3:
             self._toast("warn", T_LOW_DISK, sid, free_gb=round(free / 1024 ** 3, 1))
 
+    def compare_mods(self, bid: str) -> dict:
+        """Only read checksummed, size-capped metadata. Never trust a client-supplied path."""
+        sid, path = self.resolve(bid)
+        cfg = self.config_for(sid)
+        try:
+            with zipfile.ZipFile(path) as z:
+                manifest = _read_manifest(z)
+                if manifest.get("server_id", sid) != sid or manifest["map"] != cfg.map_id:
+                    raise U.OpsError(400, "bad_archive", K_BAD_ARCHIVE)
+                return backup_mods.compare(z, manifest, self._server(sid), cfg.server_root)
+        except U.OpsError:
+            raise
+        except (*_ARCHIVE_ERRORS, OSError) as exc:
+            raise U.OpsError(400, "bad_archive", K_BAD_ARCHIVE) from exc
+
+    def verify(self, bid: str):
+        """Read-only check. No RCON, extraction, downtime or automatic cleanup."""
+        from .jobs import JobFailed
+        sid, path = self.resolve(bid)
+        with self._guard:
+            if self.busy(sid):
+                raise U.OpsError(409, "backup_busy", K_BUSY)
+            job = self.jobs.create("backup_verify", server_id=sid, cancellable=True)
+            self._active[sid] = job
+
+        def run(job):
+            def progress(fraction):
+                job.check_cancel()
+                job.update(progress=fraction * 99, step=S_CHECK, message=U.text(S_CHECK))
+
+            lock = self._lock_for(sid)
+            if not lock.acquire(blocking=False):
+                raise JobFailed(U.text(K_BUSY), K_BUSY)
+            signature = self._archive_key(path)
+            try:
+                result = verify_backup(self.config_for(sid), path, progress=progress)
+                job.check_cancel()
+                self._remember_check(signature, True)
+                return {**result, "id": bid, "file": path.name}
+            except BackupError as e:
+                if e.key in (K_BAD_ARCHIVE, K_CHECKSUM, K_UNSAFE):
+                    self._remember_check(signature, False)
+                key = e.key or K_BAD_ARCHIVE
+                raise JobFailed(U.text(key, "en", **e.params), key, **e.params) from e
+            except OSError as e:
+                raise JobFailed(U.text(K_ZIP, file=path.name), K_ZIP, file=path.name) from e
+            finally:
+                lock.release()
+        return self.jobs.run(job, run)
+
     # ------------------------------------------------------------------ restore
     def restore(self, bid: str, stop: bool = False, countdown_min: int = 0, parts: Optional[list] = None,
                 start_after: Optional[bool] = None):
@@ -913,17 +1130,34 @@ class BackupService:
         man = read_manifest_safe(path)
         if man is None:
             raise U.OpsError(400, "bad_archive", K_BAD_ARCHIVE)
+        if man.get("recovery_only"):
+            raise U.OpsError(400, "recovery_only", K_RECOVERY_ONLY)
         if man.get("map") != U.effective_map(srv):
             raise U.OpsError(409, "wrong_map", K_WRONG_MAP, backup_map=man.get("map"), map=U.effective_map(srv))
-        if U.is_running(self.manager, sid) and not stop:
+        if self.manager.is_running(sid) and not stop:
             raise U.OpsError(409, "server_running", K_RUNNING, sid=sid)
         allowed = {"saves", "config", "cluster"}
         if parts is None:
-            parts = ["saves", "config"]
+            parts = ["saves"]
+            if any(f["path"].startswith("Config/WindowsServer/") for f in man["files"]):
+                parts.append("config")
         if not parts or not isinstance(parts, (list, tuple)) or any(
                 not isinstance(p, str) or p not in allowed for p in parts):
             raise U.OpsError(400, "invalid_parts", K_BAD_ARCHIVE)
         parts = list(dict.fromkeys(parts))
+        available = {"saves": "SavedArks/", "config": "Config/WindowsServer/", "cluster": "Cluster/"}
+        if (any(not any(f["path"].startswith(available[part]) for f in man["files"]) for part in parts)
+                or ("cluster" in parts and self._cluster_dir(srv) is None)):
+            raise U.OpsError(400, "invalid_parts", K_BAD_ARCHIVE)
+
+        def checked_running():
+            if "cluster" in parts:
+                for other in self.store.servers():
+                    if (other["id"] != sid and other.get("cluster_id") == srv.get("cluster_id")
+                            and self.manager.is_running(other["id"])):
+                        raise BackupError("cluster in use", K_SHARED_CLUSTER)
+            return self.manager.is_running(sid)
+
         with self._guard:
             cur = self._active.get(sid)
             if cur is not None and getattr(cur, "finished", None) is None:
@@ -934,31 +1168,34 @@ class BackupService:
 
         def run(job):
             from .jobs import JobFailed
-            was_running = U.is_running(self.manager, sid)
             stopped_by_us = False
-            if was_running and not stop:
-                raise JobFailed(U.text(K_RUNNING), K_RUNNING)
-            if was_running:
-                job.update(progress=2, step=S_STOPPING, message=U.text(S_STOPPING))
+
+            def stop_server():
+                nonlocal stopped_by_us
                 sj = U.call_compat(self.manager.stop, sid, countdown_min=countdown_min, reason="restore", backup=False)
-                U.wait_job(sj, countdown_min * 60 + self.stop_wait_s)
-                if U.is_running(self.manager, sid):
-                    raise JobFailed(U.text(K_STOP_FAILED), K_STOP_FAILED)
-                stopped_by_us = True
-            restart = was_running if start_after is None else bool(start_after)
+                state = U.wait_job(sj, countdown_min * 60 + self.stop_wait_s)
+                stopped_by_us = state == "done" and not self.manager.is_running(sid)
+                if not stopped_by_us:
+                    raise BackupError("stop failed", K_STOP_FAILED)
+
             lock = self._lock_for(sid)
             if not lock.acquire(timeout=self.stop_wait_s):
                 raise JobFailed(U.text(K_BUSY), K_BUSY)
+            signature = self._archive_key(path)
             try:
                 cfg = self.config_for(sid)
-                res = restore_backup(cfg, path, is_running=lambda: U.is_running(self.manager, sid), parts=tuple(parts),
+                was_running = checked_running()
+                res = restore_backup(cfg, path, is_running=checked_running, parts=tuple(parts),
+                                     stop_server=stop_server if was_running and stop else None,
                                      clock=self.clock, disk_usage=self.disk_usage,
                                      progress=lambda s, p: job.update(progress=p, step=s, message=U.text(s)))
             except BackupError as e:
+                if e.key in (K_BAD_ARCHIVE, K_CHECKSUM, K_UNSAFE):
+                    self._remember_check(signature, False)
                 key = e.key or K_RESTORE_FAILED
                 params = {**e.params, "error": U.text(key, "en", **e.params)}
-                self._toast("error", T_RESTORE_FAILED, sid, error=params["error"])
-                if stopped_by_us:
+                self._toast("error", key, sid, **e.params)
+                if stopped_by_us and key != K_ROLLBACK:
                     U.safe(U.call_compat, self.manager.start, sid, reason="restore_failed")
                 raise JobFailed(params["error"], key, **params) from e
             except Exception as e:  # noqa: BLE001
@@ -968,11 +1205,12 @@ class BackupService:
                 raise JobFailed(U.text(K_RESTORE_FAILED, error=str(e)), K_RESTORE_FAILED, error=str(e)) from e
             finally:
                 lock.release()
+            self._remember_check(signature, True)
             pre = res.get("pre_restore_backup")
             res["pre_restore_backup"] = make_bid(sid, Path(pre)) if pre else None
             res["restored"] = bid
             res["started"] = False
-            if restart:
+            if (stopped_by_us if start_after is None else bool(start_after)):
                 job.update(progress=95, step=S_STARTING, message=U.text(S_STARTING))
                 sj = U.safe(U.call_compat, self.manager.start, sid, reason="restore")
                 res["started"] = sj is not None
@@ -984,11 +1222,18 @@ class BackupService:
     # ------------------------------------------------------------------ delete
     def delete(self, bid: str) -> dict:
         sid, path = self.resolve(bid)
-        with self._lock_for(sid):
+        lock = self._lock_for(sid)
+        if not lock.acquire(blocking=False):
+            raise U.OpsError(409, "backup_busy", K_BUSY)
+        try:
+            if self.busy(sid):
+                raise U.OpsError(409, "backup_busy", K_BUSY)
             try:
                 path.unlink()
             except OSError as e:
                 raise U.OpsError(409, "delete_failed", K_FAILED, error=str(e)) from e
+        finally:
+            lock.release()
         self._toast("info", T_DELETED, sid)
         return {"deleted": bid}
 

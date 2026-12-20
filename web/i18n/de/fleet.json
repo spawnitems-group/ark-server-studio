@@ -1,0 +1,141 @@
+{
+ "nav": {
+  "fleet": "Fernverwaltung"
+ },
+ "fleet": {
+  "title": "Fernverwaltung",
+  "lead": "Verwalte mehrere Server-PCs im privaten Netzwerk oder per VPN.",
+  "sim": "Simulation auf diesem PC. Verbindungen sind nur über 127.0.0.1 möglich.",
+  "refresh": "Aktualisieren",
+  "add": "PC verbinden",
+  "retry": "Erneut versuchen",
+  "loadFailed": "Die Übersicht konnte nicht aktualisiert werden. Prüfe, ob Studio läuft.",
+  "enabled": "Freigegeben",
+  "unavailable": "Nicht erreichbar",
+  "disabled": "Aus",
+  "saved": "Änderung gespeichert",
+  "nameRequired": "Gib einen Namen mit bis zu 48 Zeichen ein.",
+  "welcome": {
+   "title": "Dein erster Server-PC",
+   "body": "Öffne auf dem Server-PC die Fernverwaltung, aktiviere dort den Zugriff und erstelle eine Einladung. Füge den Code anschließend hier ein.",
+   "note": "Um andere PCs zu verwalten, kannst du den Zugriff auf diesen PC ausgeschaltet lassen."
+  },
+  "host": {
+   "title": "Dieser PC",
+   "enable": "Zugriff einrichten",
+   "settings": "Einstellungen",
+   "enabled": "Fernzugriff ist aktiv",
+   "save": "Übernehmen",
+   "disable": "Zugriff abschalten",
+   "disableHint": "Andere PCs können diesen PC nicht mehr erreichen. Ihre Berechtigungen bleiben für die nächste Aktivierung gespeichert.",
+   "intro": "Sollen andere PCs deine Server verwalten? Aktiviere den Zugriff und lade sie einzeln ein.",
+   "explain": "Lade einen vertrauenswürdigen PC ein. Wähle für jedes Gerät, was es tun darf.",
+   "configure": "Fernzugriff auf diesen PC",
+   "ip": "Private IPv4-Adresse",
+   "ipHint": "Wähle die LAN- oder VPN-Adresse, über die andere PCs diesen PC erreichen. Wenn du sie änderst, musst du die PCs neu verbinden.",
+   "noIP": "Keine private Adresse gefunden. Verbinde diesen PC mit einem privaten Netzwerk oder VPN und aktualisiere die Übersicht.",
+   "port": "TCP-Port",
+   "portHint": "Wähle einen freien Port von 1025 bis 65535. Standard ist 8515.",
+   "simSafe": "In der Simulation bleibt der Zugriff auf diesen PC beschränkt.",
+   "safe": "Nur für vertrauenswürdige private Netze und VPNs. Leite den Port am Router nicht weiter. Studio öffnet keine Firewall-Ports.",
+   "firewall": "Falls Windows die Verbindung blockiert, erlaube den gewählten TCP-Port nur für die IP des steuernden PCs im privaten Netz. Richte keine Portweiterleitung ein."
+  },
+  "role": {
+   "title": "Berechtigung für diesen PC",
+   "read": "Nur ansehen",
+   "control": "Steuern",
+   "readHint": "Dieser PC sieht Servernamen, Karten, Spielerzahl und Status. Er kann keine Aktionen ausführen.",
+   "controlHint": "Dieser PC darf zusätzlich alle Server auf diesem Gerät starten, regulär stoppen und sichern."
+  },
+  "clients": {
+   "title": "Berechtigte PCs",
+   "none": "Bisher hat kein anderer PC Zugriff.",
+   "revoke": "Entziehen",
+   "aria": "Zugriff für {name} entziehen",
+   "warning": "Dieser PC verliert seine Berechtigung und braucht eine neue Einladung für den nächsten Zugriff."
+  },
+  "invite": {
+   "make": "PC einladen",
+   "warning": "Nur für einen PC und fünf Minuten gültig. Wer den Code einlöst, behält den Zugriff, bis du ihn entziehst.",
+   "replace": "Eine neue Einladung ersetzt den noch gültigen Code.",
+   "create": "Code erstellen",
+   "title": "Einladung bereit",
+   "until": "Code gültig bis {time}",
+   "left": "Noch {time} gültig",
+   "expired": "Der Code ist abgelaufen. Erstelle eine neue Einladung.",
+   "claimed": "Einladung eingelöst. Du kannst den Zugriff unter „Berechtigte PCs“ entziehen.",
+   "ended": "Der Code ist nicht mehr gültig.",
+   "code": "Einladungscode",
+   "copy": "Code kopieren",
+   "copyHint": "Füge den Code auf dem anderen PC unter „Fernverwaltung → PC verbinden“ ein.",
+   "secret": "Behandle den Code wie ein Passwort. Er wird nur hier angezeigt. Nach dem Schließen bleibt er bis zum Ablauf oder Widerruf gültig.",
+   "revoke": "Code widerrufen",
+   "revokeHint": "Der aktuelle Code wird ungültig. Bereits verbundene PCs behalten ihre Berechtigungen."
+  },
+  "addPeer": {
+   "example": "z. B. ARK im Keller",
+   "ownExample": "z. B. Gaming-Laptop",
+   "name": "Name des Server-PCs",
+   "nameHelp": "Unter diesem Namen erscheint der PC hier.",
+   "own": "Name dieses PCs",
+   "ownHelp": "Diesen Namen sieht der Betreiber am Server-PC.",
+   "help": "Nutze nur Codes von vertrauenswürdigen Server-PCs. Prüfe Adresse und Berechtigung vor dem Verbinden.",
+   "submit": "Verbinden",
+   "success": "Server-PC verbunden"
+  },
+  "peer": {
+   "refresh": "{name} aktualisieren",
+   "remove": "{name} entfernen",
+   "forget": "PC entfernen",
+   "forgetHint": "Die Verbindung wird auf diesem Gerät gelöscht. Die Server laufen weiter. Für eine neue Verbindung brauchst du einen neuen Code.",
+   "auto": "Automatische Aktualisierung",
+   "checking": "Verbindung wird geprüft…",
+   "offline": "Nicht erreichbar",
+   "online": "Verbunden",
+   "checked": "Geprüft um {time}",
+   "empty": "Auf diesem PC ist noch kein Server eingerichtet."
+  },
+  "action": {
+   "start": "Starten",
+   "stop": "Stoppen",
+   "backup": "Sichern",
+   "startTitle": "Server aus der Ferne starten?",
+   "stopTitle": "Server aus der Ferne stoppen?",
+   "backupTitle": "Backup auf dem Server-PC erstellen?",
+   "startHelp": "Der Server startet auf dem ausgewählten PC mit den dort gespeicherten Einstellungen.",
+   "stopHelp": "Studio fordert einen regulären Stopp mit Speichern an. Der Prozess wird nicht zwangsweise beendet.",
+   "backupHelp": "Das Backup bleibt auf dem Server-PC. Du kannst es dort im Bereich Backups prüfen.",
+   "countdown": "Spieler vor dem Stopp warnen",
+   "now": "Sofort stoppen",
+   "minutes": "{n} Min.",
+   "accepted": "{name} hat den Auftrag angenommen.",
+   "changed": "Der Serverstatus hat sich geändert. Aktualisiere die Übersicht, bevor du fortfährst.",
+   "aria": "{action} · {server} auf {name}"
+  },
+  "job": {
+   "task": "Auftrag",
+   "queued": "Wartet",
+   "running": "Läuft",
+   "failed": "Fehlgeschlagen",
+   "done": "Fertig",
+   "cancelled": "Abgebrochen",
+   "busy": "Beschäftigt"
+  },
+  "error": {
+   "unsupported": "Die Fernverwaltung benötigt die Windows-Version von Studio mit TLS 1.3 und geschütztem Schlüsselspeicher.",
+   "invalid": "Prüfe Namen, Adresse und Port sowie die gewählte Aktion.",
+   "busy": "Dieser PC ist beschäftigt oder hat die Verbindungsgrenze erreicht. Prüfe die verbundenen Geräte und laufenden Aufträge.",
+   "offline": "Prüfe, ob Studio auf dem anderen PC läuft, der Zugriff aktiviert ist und das private Netzwerk oder VPN verbunden ist.",
+   "disabled": "Der Fernzugriff auf diesem PC ist deaktiviert.",
+   "denied": "Der Zugriff wurde abgelehnt. Prüfe die Berechtigung auf dem Server-PC und verbinde ihn bei Bedarf erneut.",
+   "invite": "Prüfe den Code und den Betriebsmodus. Nutze eine neue Einladung, falls der Code abgelaufen oder bereits eingelöst ist.",
+   "exists": "Dieser PC ist bereits verbunden.",
+   "missing": "Die Verbindung besteht nicht mehr. Aktualisiere die Übersicht.",
+   "storage": "Der geschützte Schlüsselspeicher ist nicht verfügbar. Prüfe dein Windows-Benutzerkonto.",
+   "bind": "Adresse oder Port ist nicht verfügbar. Prüfe das Netzwerk und wähle einen freien Port.",
+   "timeout": "Keine rechtzeitige Antwort. Prüfe zuerst den Status, bevor du einen Auftrag erneut sendest.",
+   "failed": "Verbindung fehlgeschlagen. Prüfe den Status auf dem Server-PC, bevor du die Aktion wiederholst."
+  },
+  "firstRun": "Einen anderen Server-PC verwalten"
+ }
+}

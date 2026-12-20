@@ -2,7 +2,7 @@
 // FALLBACK metas keep the sidebar complete even if a module is missing or fails to load.
 
 export const PAGE_IDS = ['dashboard', 'setup', 'settings', 'mods', 'players', 'console', 'backups', 'schedules', 'updates',
-  'doctor', 'logs', 'notifications', 'cluster', 'servers', 'appsettings'];
+  'doctor', 'logs', 'notifications', 'cluster', 'servers', 'fleet', 'appsettings'];
 
 export const FALLBACK = {
   dashboard: {id: 'dashboard', scope: 'server', group: 'top', icon: 'dashboard', titleKey: 'nav.dashboard', order: 0},
@@ -17,6 +17,7 @@ export const FALLBACK = {
   logs: {id: 'logs', scope: 'server', group: 'tools', icon: 'file', titleKey: 'nav.logs', order: 30},
   notifications: {id: 'notifications', scope: 'global', group: 'tools', icon: 'bell', titleKey: 'nav.notifications', order: 40},
   servers: {id: 'servers', scope: 'global', group: 'advanced', icon: 'server', titleKey: 'nav.servers', order: 10},
+  fleet: {id: 'fleet', scope: 'global', group: 'advanced', icon: 'server', titleKey: 'nav.fleet', order: 15},
   cluster: {id: 'cluster', scope: 'global', group: 'advanced', icon: 'cluster', titleKey: 'nav.cluster', order: 20},
   setup: {id: 'setup', scope: 'global', group: 'manager', icon: 'wand', titleKey: 'nav.setup', order: 10},
   appsettings: {id: 'appsettings', scope: 'global', group: 'manager', icon: 'cog', titleKey: 'nav.appsettings', order: 20},

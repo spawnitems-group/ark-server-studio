@@ -337,7 +337,8 @@ function renderHeader() {
   const title = app.customTitle || (meta ? t(meta.titleKey) : '');
   $('#page-title').textContent = title;
   $('#crumb').textContent = s ? s.name : brand.FULL_NAME;
-  const pillSid = sid || (meta && meta.scope === 'global' && meta.id !== 'setup' ? currentSid() : null) || (meta && meta.id === 'setup' ? currentSid() : null);
+  // A local start/stop button above remote machines is dangerously ambiguous.
+  const pillSid = meta?.id === 'fleet' ? null : sid || (meta?.scope === 'global' ? currentSid() : null);
   const rt = pillSid ? store.runtime(pillSid) : null;
   const cdLeft = rt && rt.countdown ? Math.round((rt.countdown.ends_at - Date.now() / 1000) / 15) : '';
   const pk = rt ? [rt.state, rt.phase, rt.players, rt.max_players, rt.job && Math.round(rt.job.progress || 0), cdLeft, lang(), pillSid].join('|') : 'none' + lang();

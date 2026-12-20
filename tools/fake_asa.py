@@ -186,6 +186,9 @@ class FakeServer:
         self.map = opts["map"] or "TheIsland_WP"
         self.session = str(uo.get("sessionname") or "ARK #123456")
         self.port = int(sw.get("port") or 7777)
+        # The simulator never needs LAN exposure, even for an ordinary test session.
+        self.bind_address = "127.0.0.1"
+        self.enable_rcon = str(uo.get("rconenabled", "true")).lower() != "false"
         self.slots = int(sw.get("winlivemaxplayers") or 70)
         self.platform = str(sw.get("serverplatform") or "ALL")
         self.mods = [m for m in str(sw.get("mods") or "").split(",") if m.strip()]
@@ -343,7 +346,7 @@ class FakeServer:
         if os.name != "nt":
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            s.bind(("0.0.0.0", self.rcon_port))
+            s.bind((self.bind_address, self.rcon_port))
         except OSError as e:
             self.log(f"LogNet: Warning: RCON could not bind port {self.rcon_port}: {e}")
             return
@@ -545,7 +548,7 @@ class FakeServer:
         print(f"fake_asa: map={self.map} port={self.port} rcon={self.rcon_port} root={self.root}", flush=True)
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
-            self.udp.bind(("0.0.0.0", self.port))
+            self.udp.bind((self.bind_address, self.port))
         except OSError as e:
             self.log(f"LogNet: Error: Failed to bind game port {self.port} (UDP): {e}")
             self.log("Fatal error: could not initialise network driver")
@@ -573,7 +576,8 @@ class FakeServer:
         self.log(f"Server: \"{self.session}\" has successfully started!")
         self.log(f"Full Startup: {time.time() - self.t0:.2f} seconds")
         self.log(f"Number of cores {os.cpu_count() or 4}")
-        threading.Thread(target=self.rcon_loop, daemon=True).start()
+        if self.enable_rcon:
+            threading.Thread(target=self.rcon_loop, daemon=True).start()
         time.sleep(0.1)
         self.log("Server has completed startup and is now advertising for join.")
         self.ready.set()

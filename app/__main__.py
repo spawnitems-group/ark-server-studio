@@ -45,6 +45,7 @@ SERVICE_SPECS: list[tuple[str, str, str]] = [
     ("watchdog", "watchdog", "Watchdog"),
     ("discord", "discord", "DiscordNotifier"),
     ("doctor", "doctor", "Doctor"),
+    ("fleet", "fleet", "FleetService"),
 ]
 
 
@@ -247,7 +248,7 @@ def stop_managed_servers(manager, jobs, timeout=600.0) -> bool:
     """Drain work before stopping servers. Never force-terminate a world on window close."""
     deadline = time.monotonic() + timeout
     for job in jobs.list(active_only=True):
-        if job.get("cancellable") and job["kind"] in {"install", "update", "validate"}:
+        if job.get("cancellable") and job["kind"] in {"install", "update", "validate", "backup_trial", "backup_verify"}:
             jobs.cancel(job["id"])
 
     def drain():
@@ -433,11 +434,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         def finish():
             from .jobs import JOBS
             try:
+                if services.fleet is not None:
+                    services.fleet.stop()
                 if stop_managed_servers(services.manager, JOBS):
                     httpd.shutdown()
                     return
             except Exception:
                 _log.exception("Could not save and shut down all servers")
+            if services.fleet is not None:
+                services.fleet.start()
             stopping.clear()
             if not args.no_window:
                 open_ui()
