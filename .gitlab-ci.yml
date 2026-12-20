@@ -45,6 +45,12 @@ build_windows:
   timeout: 1h
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/'
+    # Exercise changes to this runner definition on main alongside the
+    # other required jobs. Tag builds still follow the full test stage.
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes:
+        - .gitlab-ci.yml
+      needs: []
     - when: manual
       allow_failure: true
   variables:
@@ -54,6 +60,10 @@ build_windows:
     - choco install python314 -y --no-progress
     - $env:Path = "C:\Python314;C:\Python314\Scripts;" + $env:Path
     - $env:PYTHON = "C:\Python314\python.exe"
+    # Windows service accounts can supply an 8.3 alias for TEMP. Use a
+    # canonical workspace for Python's fixtures, keeping all link guards on.
+    - $env:TMPDIR = (python -c "import pathlib,tempfile; print(pathlib.Path(tempfile.gettempdir()).resolve(strict=True))").Trim()
+    - python -c "import pathlib,tempfile; t=tempfile.TemporaryDirectory(); p=pathlib.Path(t.name); assert p.absolute()==p.resolve(strict=True); t.cleanup()"
     - python --version
     - python -c "import ssl, sys; assert sys.version_info[:2] == (3, 14) and ssl.HAS_PSK"
     # a version tag must match app/__init__.py __version__ (the release ZIP is named after it)
