@@ -43,12 +43,72 @@ class Restrictions(unittest.TestCase):
             self.assertIsNone(fleet.listener)
 
 
+def _profile_available():
+    """Probe the real user store before deciding how to test the protocol."""
+    try:
+        protected = f._dpapi(b"studio-test")
+    except OSError:
+        return False
+    return f._dpapi(protected, decrypt=True) == b"studio-test"
+
+
+@unittest.skipUnless(os.name == "nt" and getattr(ssl, "HAS_PSK", False), "Windows with TLS-PSK")
+class WindowsCredentials(unittest.TestCase):
+    def setUp(self):
+        env = Env()
+        self.addCleanup(env.cleanup)
+        self.node = f.FleetService(None, None, None, env.data, sim=True)
+        self.addCleanup(self.node.stop)
+
+    def assert_closed(self):
+        port = free_port()
+        with self.assertRaises(ApiError) as err:
+            self.node.host(True, "127.0.0.1", port)
+        self.assertEqual(err.exception.code, "fleet_storage")
+        self.assertIsNone(self.node.listener)
+        self.assertFalse(self.node.cfg["enabled"])
+        self.assertFalse(self.node.path.exists())
+        with socket.socket() as check:
+            check.bind(("127.0.0.1", port))
+
+    def test_storage_error_never_leaves_a_listener_or_plaintext(self):
+        with patch.object(f, "_dpapi", side_effect=OSError("profile unavailable")):
+            self.assert_closed()
+
+    def test_native_user_profile(self):
+        if not _profile_available():
+            self.assert_closed()
+            self.skipTest("No user DPAPI profile. Failure closed, native round trip unavailable.")
+        self.node.host(True, "127.0.0.1", free_port())
+        stored = self.node.path.read_bytes()
+        self.assertNotIn(self.node.cfg["instance"].encode(), stored)
+        self.assertEqual(json.loads(f._dpapi(stored, decrypt=True)), self.node.cfg)
+
+
 @unittest.skipUnless(getattr(ssl, "HAS_PSK", False), "requires Python 3.13+ and TLS-PSK")
 class FleetTests(unittest.TestCase):
     def setUp(self):
         self.e = e = Env()
         self.addCleanup(e.cleanup)
         self.bk = BackupService(e.manager, e.store, data_dir=e.data, jobs=e.jobs, bus=e.bus, min_free_bytes=0)
+        if os.name == "nt" and not _profile_available():
+            # A service account may lack a DPAPI profile. Exercise real TLS,
+            # authorization and file IO using test-only opaque storage handles.
+            # WindowsCredentials tests the actual system service independently.
+            records = {}
+
+            def test_store(raw, decrypt=False):
+                if decrypt:
+                    if raw not in records:
+                        raise OSError("unknown test handle")
+                    return records[raw]
+                handle = secrets.token_bytes(32)
+                records[handle] = raw
+                return handle
+
+            stub = patch.object(f, "_dpapi", test_store)
+            stub.start()
+            self.addCleanup(stub.stop)
         self.a, self.b = self.node("agent"), self.node("client")
         self.sid = e.sid
         self.port = free_port()
