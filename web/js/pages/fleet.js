@@ -9,9 +9,10 @@ const endpoint = peer => BASE + '/peers/' + encodeURIComponent(peer.id);
 
 export function availableActions(role, server, jobs = []) {
   if (role !== 'control' || server.busy || jobs.some(j => j.server_id === server.id && active(j))) return [];
-  if (server.state === 'running') return ['backup', 'stop'];
-  if (server.state === 'stopped' || server.state === 'crashed') return ['backup', 'start'];
-  return [];
+  const actions = server.state === 'running' ? ['backup', 'stop']
+    : ['stopped', 'crashed'].includes(server.state) ? ['backup', 'start'] : [];
+  if (!Object.hasOwn(server, 'allowed_actions')) return actions;
+  return actions.filter(a => Array.isArray(server.allowed_actions) && server.allowed_actions.includes(a));
 }
 
 // Display the destination and permission before connecting. The host validates the invitation.
@@ -36,7 +37,7 @@ export function mount(el, ctx) {
   const {h, button, replace, badge} = ui;
   const peerViews = new Map();
   const reads = new Set();
-  const opts = {timeout: 18000};
+  const opts = {timeout: 24000};
   let data, disposed = false, configSeq = 0, dialog, pendingInvite, hostKey, peersKey;
   let nextSync = Date.now() + 15000;
   async function get(url) {
@@ -99,7 +100,10 @@ export function mount(el, ctx) {
       return;
     }
     if (disposed || seq !== configSeq) return;
-    replace(loadError);
+    replace(loadError, state.host.unsaved ? ui.banner({tone:'danger', text:tr('error.unsaved'),
+      actions:[button({label:tr('retry'), icon:'refresh', size:'sm', onClick:async () => {
+        try { await api.post(BASE + '/retry', {}, opts); await load(); } catch (e) { failed(e); }
+      }})]}) : null);
     const key = JSON.stringify([state.supported, state.sim, state.peers]);
     data = state;
     if (peersKey !== key) {
@@ -125,7 +129,8 @@ export function mount(el, ctx) {
       hostKey = upcoming;
       replace(local, hostView(state.host));
     }
-    if (pendingInvite && (!state.host.online || state.host.invite_until !== pendingInvite.until || !remainingTime(state.host.invite_until))) {
+    if (state.host.pairing && pendingInvite) pendingInvite.preparing();
+    else if (pendingInvite && (!state.host.online || state.host.invite_until !== pendingInvite.until || !remainingTime(state.host.invite_until))) {
       pendingInvite.finish(state.host.clients.length > pendingInvite.clientCount ? 'claimed' : 'ended');
     }
     if (force) await Promise.all([...peerViews.values()].map(view => view.update()));
@@ -149,7 +154,7 @@ export function mount(el, ctx) {
       host.online ? row(address(host), badge('TLS 1.3', 'neutral', 'lock')) :
         host.enabled ? ui.banner({tone: 'warn', text: tr('error.bind')}) : null,
       hint(tr(host.online ? 'host.explain' : 'host.intro')),
-      row(host.online ? button({label: tr('invite.make'), icon: 'key', variant: 'primary', onClick: inviteDialog}) : null,
+      row(host.online ? button({label: tr('invite.make'), disabled: !host.servers?.length, icon: 'key', variant: 'primary', onClick: () => inviteDialog()}) : null,
         button({label: tr(on ? 'host.settings' : 'host.enable'), icon: on ? 'cog' : 'shield', onClick: configure})),
       host.online && remainingTime(host.invite_until) ? row(
         h('span', {class: 'hint'}, tr('invite.until', {time: fmt.time(host.invite_until)})),
@@ -157,9 +162,14 @@ export function mount(el, ctx) {
       on ? button({label: tr('host.disable'), size: 'sm', variant: 'danger-outline', icon: 'power', onClick: disableHost}) : null,
       h('div', {class: 'fleet-clients'}, h('h4', null, tr('clients.title')),
         clients.length ? clients.map(c => h('div', {class: 'fleet-client'},
-          stack(h('bdi', {class: 'fleet-name'}, c.name), roleBadge(c.role)),
-          button({label: tr('clients.revoke'), ariaLabel: tr('clients.aria', {name: c.name}),
-            size: 'sm', variant: 'ghost', icon: 'userx', onClick: () => revokeClient(c)}))) : hint(tr('clients.none'))));
+          stack(h('bdi', {class: 'fleet-name'}, c.name),
+            c.expired ? badge(tr('access.expired'), 'warn', 'clock') : roleBadge(c.role),
+            hint(scopeSummary(c.scope, host.servers || [])),
+            c.last_seen ? hint(tr('access.seen', {time:fmt.dateTime(c.last_seen)})) : null),
+          stack(!c.expired ? button({label:tr('access.limit'), size:'sm', variant:'secondary', icon:'sliders',
+            onClick:() => inviteDialog(c)}) : null,
+            button({label: tr('clients.revoke'), ariaLabel: tr('clients.aria', {name: c.name}),
+              size: 'sm', variant: 'ghost', icon: 'userx', onClick: () => revokeClient(c)})))) : hint(tr('clients.none'))));
     return stack(ui.card({title: tr('host.title'), icon: 'monitor', body: detail, actions: [status]}),
       h('div', {class: 'fleet-privacy'}, ui.icon('shield', {size: 'sm'}), hint(tr(data.sim ? 'host.simSafe' : 'host.safe'))));
   }
@@ -208,26 +218,58 @@ export function mount(el, ctx) {
       () => api.del(BASE + '/invite', {}, opts));
   }
 
-  function inviteDialog() {
-    const roleHelp = hint(tr('role.readHint'));
-    const role = ui.segmented({value: 'read', ariaLabel: tr('role.title'),
+  function scopeSummary(scope, servers) {
+    if (!scope) return tr('access.legacy');
+    const names = servers.filter(s => scope.servers.includes(s.id)).map(s => s.name);
+    const actions = scope.actions.map(a => tr('action.' + a));
+    return [names.join(', ') || tr('access.none'), actions.join(', '),
+      scope.expires ? tr('access.until', {time:fmt.dateTime(scope.expires)}) : tr('access.unlimited')].filter(Boolean).join(' · ');
+  }
+
+  function inviteDialog(client = null) {
+    const restricted = client?.scope;
+    const servers = (data.host.servers || []).filter(s => !restricted || restricted.servers.includes(s.id));
+    const selected = servers.map(server => ({id:server.id, box:ui.checkbox({label:server.name,
+      checked:!!client || servers.length === 1})}));
+    const permissions = Object.keys(commands).filter(a => !restricted || restricted.actions.includes(a))
+      .map(action => ({action, box:ui.checkbox({label:tr('action.' + action), checked:!!client || action === 'backup'})}));
+    const actions = row(...permissions.map(p => p.box));
+    actions.hidden = client?.role !== 'control';
+    const roleHelp = hint(tr('role.' + (client?.role || 'read') + 'Hint'));
+    const role = client?.role === 'read' ? null : ui.segmented({value: client?.role || 'read', ariaLabel: tr('role.title'),
       options: [{value: 'read', label: tr('role.read'), icon: 'eye'}, {value: 'control', label: tr('role.control'), icon: 'sliders'}],
-      onChange: v => { roleHelp.textContent = tr('role.' + v + 'Hint'); }});
+      onChange: v => { roleHelp.textContent = tr('role.' + v + 'Hint'); actions.hidden = v !== 'control'; }});
+    const duration = ui.select({value:client ? '0' : '24', options:[1, 24, 168, 0].map(value =>
+      ({value, label: value ? tr('access.hours', {n:value}) : tr(client ? 'access.keep' : 'access.unlimited')}))});
     const error = h('div');
-    open({title: tr('invite.make'), icon: 'key', body: stack(h('h3', null, tr('role.title')), role, roleHelp,
-      ui.banner({tone: 'warn', text: tr('invite.warning')}),
-      remainingTime(data.host.invite_until) ? hint(tr('invite.replace')) : null, error),
-      actions: [cancel, {label: tr('invite.create'), icon: 'key', variant: 'primary', onClick: async m => {
-        const permission = role.value;
+    open({title: client ? tr('access.manage', {name:client.name}) : tr('invite.make'), icon:'key', body:stack(
+      h('h3', null, tr('access.pick')), selected.length ? h('div', {class:'fleet-scope'}, selected.map(s => s.box)) : hint(tr('access.none')),
+      hint(tr('access.future')), role, roleHelp, actions,
+      ui.field({label:tr('access.duration'), input:duration}),
+      client ? hint(tr('access.limitHint')) : ui.banner({tone:'warn', text:tr('invite.warning')}),
+      !client && remainingTime(data.host.invite_until) ? hint(tr('invite.replace')) : null, error),
+      actions:[cancel, {label:tr(client ? 'access.save' : 'invite.create'), icon:'key', variant:'primary', onClick:async m => {
+        const permission = role?.value || 'read';
+        const scope = {servers:selected.filter(s => s.box.checked).map(s => s.id), hours:Number(duration.value),
+          actions:permission === 'control' ? permissions.filter(p => p.box.checked).map(p => p.action) : []};
+        if (!scope.servers.length || (permission === 'control' && !scope.actions.length)) {
+          replace(error, ui.banner({tone:'warn', text:tr('access.required')}));
+          return false;
+        }
         try {
-          const result = await api.post(BASE + '/invite', {role: permission}, opts);
-          if (!disposed && dialog === m) {
-            m.close(true);
-            showCode(result, permission);
+          if (client) {
+            await api.patch(BASE + '/clients/' + encodeURIComponent(client.id), {scope}, opts);
+            done(tr('access.saved'));
+          } else {
+            const result = await api.post(BASE + '/invite', {role:permission, scope}, opts);
+            if (!disposed && dialog === m) {
+              m.close(true);
+              showCode(result, permission);
+            }
           }
           load();
           return true;
-        } catch (e) { replace(error, ui.banner({tone: 'danger', text: safeError(e)})); return false; }
+        } catch (e) { replace(error, ui.banner({tone:'danger', text:safeError(e)})); return false; }
       }}]});
   }
 
@@ -240,13 +282,17 @@ export function mount(el, ctx) {
     let interval;
     const clear = () => { clearInterval(interval); code.value = ''; pendingInvite = null; };
     const m = open({title: tr('invite.title'), icon: 'lock',
-      body: stack(row(roleBadge(permission), timer),
+      body: stack(row(roleBadge(permission), timer), hint(scopeSummary(result.scope, data.host.servers || [])),
         ui.field({label: tr('invite.code'), input: code, help: tr('invite.copyHint')}),
         copy, hint(tr('invite.secret'))),
       actions: [{label: t('common.close'), variant: 'secondary'}], onClose: clear});
     const until = result.expires;
     nextSync = Date.now() + 3000;
-    pendingInvite = {clientCount: data.host.clients.length, until, finish(reason) {
+    pendingInvite = {clientCount: data.host.clients.length, until, preparing() {
+      code.value = '';
+      clearInterval(interval);
+      m.setBody(ui.banner({tone:'info', text:tr('access.pending')}));
+    }, finish(reason) {
       clear();
       const ok = reason === 'claimed';
       m.setBody(ui.banner({tone: ok ? 'ok' : 'info', text: tr('invite.' + reason)}));
@@ -299,6 +345,7 @@ export function mount(el, ctx) {
   function makePeer(peer) {
     const body = h('div', {class: 'fleet-servers'});
     const status = h('div', {class: 'fleet-link', role: 'status'});
+    const permission = h('span', null, roleBadge(peer.role));
     const checked = h('span', {class: 'hint'});
     const refreshOne = button({icon: 'refresh', variant: 'ghost', size: 'sm',
       ariaLabel: tr('peer.refresh', {name: peer.name}), onClick: () => update()});
@@ -306,7 +353,7 @@ export function mount(el, ctx) {
       onClick: () => confirmChange(tr('peer.remove', {name: peer.name}), tr('peer.forgetHint'), tr('peer.forget'),
         () => api.del(endpoint(peer), {}, opts))});
     const card = ui.card({title: h('bdi', {class: 'fleet-name'}, peer.name), icon: 'server', cls: 'fleet-peer',
-      actions: [refreshOne, forget], body: [row(address(peer), roleBadge(peer.role), status), body],
+      actions: [refreshOne, forget], body: [row(address(peer), permission, status), body],
       footer: [checked, h('span', {class: 'hint'}, tr('peer.auto'))]});
     const view = {peer, card, update, loaded: false, next: 0};
     const alive = () => !disposed && peerViews.get(peer.id) === view;
@@ -343,6 +390,8 @@ export function mount(el, ctx) {
       const next = JSON.stringify([submitting, result]);
       if (signature === next) return;
       signature = next;
+      const restricted = result.servers.length && result.servers.every(s => Array.isArray(s.allowed_actions) && !s.allowed_actions.length);
+      replace(permission, roleBadge(restricted ? 'read' : peer.role));
       replace(status, badge(tr('peer.online'), 'ok', 'check'), h('span', {class: 'hint'}, 'v' + result.version));
       const focused = body.contains(document.activeElement) && document.activeElement.dataset.fleetAction;
       replace(body, result.servers.length ? result.servers.map(serverRow) : hint(tr('peer.empty')));

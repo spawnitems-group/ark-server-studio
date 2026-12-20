@@ -1,5 +1,5 @@
 """SpawnItems ARK Server Studio – local manager for ARK: Survival Ascended dedicated servers."""
-__version__ = "2.1.0"
+__version__ = "2.3.0"
 APP_NAME = "SpawnItems ARK Server Studio"
 APP_SHORT = "ARK Server Studio"
 EXE_NAME = "ARK_Server_Studio"

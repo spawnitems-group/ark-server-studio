@@ -18,6 +18,12 @@ lint:
     - python -m pip install --quiet "ruff>=0.6,<1"
     - ruff check .                      # rules in pyproject.toml
 
+frontend_tests:
+  stage: test
+  image: node:24-slim
+  script:
+    - node --test tests/frontend/*.test.mjs
+
 unit_tests:
   stage: test
   image: python:${PY}-slim

@@ -62,6 +62,8 @@ class JobSafety(unittest.TestCase):
         manager = Manager.__new__(Manager)
         manager._lock = threading.Lock()
         owner = Job("update")
+        manager._restore_owners = {}
+        manager._settings_writers = set()
         manager._install_busy = {"b": owner}
         with self.assertRaises(JobFailed):
             manager._claim_installs(["a", "b"], Job("install"))

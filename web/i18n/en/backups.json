@@ -39,7 +39,8 @@
   "job": {
    "backup": "Backing up your world…",
    "restore": "Restoring your world…",
-   "backup_verify": "Checking backup…"
+   "backup_verify": "Checking backup…",
+   "restore_player": "Recovering a player profile…"
   },
   "lead": "Check a backup while your server runs or restore a previous save.",
   "more": "More actions for the backup from {date}",
@@ -59,11 +60,11 @@
    "ack": "I understand that {time} of progress will be replaced",
    "cluster": "Also restore cluster transfers",
    "clusterHint": "Affects every map in the cluster. Stop the other servers first.",
-   "config": "Also restore the server settings from then",
-   "configHint": "Replaces backed-up INI files, including any passwords stored in them.",
+   "config": "Also restore INI files and Studio settings",
+   "configHint": "Applies to all maps on this installation. Current passwords, ports and per-map overrides stay in place.",
    "confirm": "Restore world",
    "duration": "Time depends on backup size and drive speed.",
-   "keep": "By default, only the world is restored.",
+   "keep": "The default restores world, players and tribes. Local snapshots and extra mod folders stay in place.",
    "lost": "Everything that happened after this point – {time} of progress – will be replaced for all players.",
    "lostNone": "This backup is only a few moments old.",
    "min": "{n} min",
@@ -75,11 +76,21 @@
    },
    "step1Stopped": "The server is stopped – nothing to warn.",
    "step2": "protects your current save if one exists.",
-   "step3Running": "The backup from {date} is restored and the server starts again.",
+   "step3Running": "The backup from {date} is restored. Studio restarts the server and checks when it comes online.",
    "step3Stopped": "The backup from {date} is restored. Start the server when you’re ready.",
    "title": "Restore the world from {date}?",
    "warn": "Warn players before stopping",
-   "verify": "The archive, checksums and free space are checked first. If a check fails, the process stops here."
+   "verify": "The archive, checksums and free space are checked first. If a check fails, the process stops here.",
+   "online": "World restored. The server is online.",
+   "stopped": "World restored. The server remains stopped.",
+   "preserved": "Additional local files and folders kept · {n}",
+   "shared": "Other affected servers include {names}.",
+   "overrides": "Per-map overrides still take priority ({n}).",
+   "changes": "Changes to shared settings · {n}",
+   "current": "Current",
+   "restored": "After restore",
+   "hidden": "Not shown",
+   "more": "{n} more changes"
   },
   "set": {
    "beforeUpdate": "Back up before updates",
@@ -209,6 +220,94 @@
    },
    "stayStopped": "Keep the server stopped after restore",
    "stayStoppedHint": "Add missing mods and adjust their order before starting the server yourself."
+  },
+  "player": {
+   "entry": "Recover a player",
+   "scope": "Restore one profile. The world, tribes and other players stay unchanged.",
+   "none": "No supported player profiles in this backup selection.",
+   "confirm": "Restore profile",
+   "remove": "Undo added profile",
+   "backup": "Select a backup",
+   "search": "Search by account ID or last known name",
+   "nameHint": "Names come from the server’s recent players. Compare the full account ID, especially if names match.",
+   "count": "Profiles found · {n}",
+   "previous": "Previous",
+   "next": "Next",
+   "noName": "Name unknown",
+   "inspect": "Preview",
+   "inspectId": "Preview profile for {id}",
+   "noMatch": "No matching account in this backup.",
+   "ignored": "Skipped unsupported or empty profile files · {n}",
+   "back": "All players",
+   "refresh": "Check again",
+   "account": "Account ID",
+   "lastName": "Last known name",
+   "change": "Planned change",
+   "bytes": "Profile size now → after",
+   "tribes": "Tribe files",
+   "tribeCounts": "{old} in backup · {now} now · {changed} differences",
+   "tribeId": "Tribe ID hints now → backup",
+   "ownership": "Check tribe membership and ownership",
+   "limit": "Studio compares tribe files and checks readable character and tribe IDs. It cannot confirm ownership of structures, items or creatures. Check those in the game.",
+   "cluster": "Make sure there is no pending transfer on another map.",
+   "safety": "Studio verifies the archive, then creates and checks a full safety backup before changing the profile. The server stays stopped.",
+   "code": "Enter the last six characters of the account ID",
+   "ack": "I checked the account and understand the ownership and transfer risks.",
+   "undoHint": "A safety backup is ready. Check the preview to undo this profile change.",
+   "action": {
+    "add": "Add a missing profile",
+    "replace": "Replace the existing profile",
+    "remove": "Remove the unchanged profile added by the previous recovery"
+   },
+   "emptySaved": "Your old profile was empty. It is in the safety ZIP for manual inspection."
+  },
+  "log": {
+   "heading": "Restore history · {n}",
+   "title": "Restore history",
+   "source": "From {date}",
+   "online": "Online",
+   "stopped": "Restored · stopped",
+   "unconfirmed": "Start unconfirmed",
+   "failed": "Failed",
+   "player": "Player profile",
+   "config": "Settings",
+   "cluster": "Transfers",
+   "saves": "World",
+   "safety": "Preview safety backup",
+   "missing": "Safety copy unavailable",
+   "interrupted": "Interrupted · check files"
+  }
+ },
+ "backup": {
+  "error": {
+   "cluster_id": "The original cluster is unknown or differs from this cluster. Leave transfers out.",
+   "config_busy": "Stop the other maps of this installation before restoring settings.",
+   "config": "These settings cannot be imported safely. Leave settings out or check the INI files.",
+   "preview_changed": "The backup or target changed. Reopen the preview.",
+   "live_path": "A linked, unreadable or conflicting file prevents a safe restore. Check the target folders.",
+   "recovery_start": "The restore failed and the original server did not confirm startup. Check the logs.",
+   "start_failed": "Files restored. The server did not confirm startup. Check the logs before restarting.",
+   "history": "Could not save this entry to the restore history."
+  },
+  "player": {
+   "invalid": "This profile is missing, ambiguous or unreadable.",
+   "origin": "Choose a Studio backup made for this server, map and cluster.",
+   "offline": "Stop this server and all maps in its cluster, then refresh the preview.",
+   "duplicate": "This account also has a profile on another map in the cluster. Resolve the conflict first.",
+   "transfer": "Transfer data for this account exists in the cluster or backup. Check transfers first.",
+   "identity": "The character or tribe IDs conflict. Use a matching save or inspect a copy manually.",
+   "same": "This profile is already identical to the backup.",
+   "confirm": "Review the account ID and ownership warning before restoring.",
+   "world": "This map needs a current world save before a single profile can be restored.",
+   "undo_changed": "The profile, tribes or world changed since recovery. Automatic removal is no longer safe.",
+   "done": "Player profile restored. The server remains stopped.",
+   "undone": "Newly added profile removed after a safety backup.",
+   "rollback": "Another file took the profile’s place. Keep the server stopped and inspect the safety ZIP and .studio-player-*.old file."
+  }
+ },
+ "job": {
+  "kind": {
+   "restore_player": "Player recovery"
   }
  }
 }

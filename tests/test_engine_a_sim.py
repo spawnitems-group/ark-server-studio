@@ -40,6 +40,8 @@ class SimFlow(unittest.TestCase):
             setattr(services, k, None)
         cls.d = Path(tempfile.mkdtemp(prefix="asm-ea-"))
         cls.store = ConfigStore(cls.d / "config.json")
+        from unittest.mock import Mock
+        services.backups = Mock(spec=["create_sync"])
         cls.m = Manager(cls.store, sim=True, data_dir=cls.d)
         cls.hooks = []
         for ev in ("started", "stopped", "crashed", "ready", "updated", "update_failed"):

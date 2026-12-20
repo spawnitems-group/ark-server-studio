@@ -39,7 +39,8 @@
   "job": {
    "backup": "Deine Welt wird gesichert…",
    "restore": "Deine Welt wird wiederhergestellt…",
-   "backup_verify": "Backup wird geprüft…"
+   "backup_verify": "Backup wird geprüft…",
+   "restore_player": "Spielerprofil wird wiederhergestellt…"
   },
   "lead": "Prüfe ein Backup bei laufendem Server oder stelle einen früheren Spielstand wieder her.",
   "more": "Weitere Aktionen für das Backup vom {date}",
@@ -59,11 +60,11 @@
    "ack": "Mir ist klar, dass {time} Fortschritt ersetzt werden",
    "cluster": "Auch Cluster-Transfers wiederherstellen",
    "clusterHint": "Betrifft alle Karten im Cluster. Stoppe die übrigen Server vorher.",
-   "config": "Auch die Server-Einstellungen von damals wiederherstellen",
-   "configHint": "Ersetzt die gesicherten INI-Dateien einschließlich der darin gespeicherten Passwörter.",
+   "config": "Auch INI-Dateien und Studio-Einstellungen übernehmen",
+   "configHint": "Gilt für alle Karten dieser Installation. Aktuelle Passwörter, Ports und kartenspezifische Vorgaben bleiben erhalten.",
    "confirm": "Welt wiederherstellen",
    "duration": "Die Dauer hängt von Größe und Laufwerk ab.",
-   "keep": "Standardmäßig wird nur die Welt wiederhergestellt.",
+   "keep": "Die Standardauswahl umfasst Welt, Spieler und Stämme. Lokale Spielstandkopien und zusätzliche Mod-Ordner bleiben erhalten.",
    "lost": "Alles, was danach passiert ist – {time} Fortschritt – wird für alle Spieler ersetzt.",
    "lostNone": "Dieses Backup ist erst wenige Augenblicke alt.",
    "min": "{n} Min.",
@@ -75,11 +76,21 @@
    },
    "step1Stopped": "Der Server ist gestoppt – niemand muss gewarnt werden.",
    "step2": "schützt den aktuellen Spielstand, sofern vorhanden.",
-   "step3Running": "Das Backup vom {date} wird eingespielt und der Server startet wieder.",
+   "step3Running": "Studio spielt den Stand vom {date} ein und prüft nach dem Neustart, ob der Server online ist.",
    "step3Stopped": "Das Backup vom {date} wird eingespielt. Starte den Server, wenn du so weit bist.",
    "title": "Welt vom {date} wiederherstellen?",
    "warn": "Spieler vor dem Stoppen warnen",
-   "verify": "Zuerst werden Archiv, Prüfsummen und Speicherplatz geprüft. Bei einem Fehler endet der Vorgang hier."
+   "verify": "Zuerst werden Archiv, Prüfsummen und Speicherplatz geprüft. Bei einem Fehler endet der Vorgang hier.",
+   "online": "Welt wiederhergestellt. Der Server ist online.",
+   "stopped": "Welt wiederhergestellt. Der Server bleibt gestoppt.",
+   "preserved": "Zusätzliche lokale Dateien und Ordner erhalten · {n}",
+   "shared": "Ebenfalls betroffen sind {names}.",
+   "overrides": "Kartenspezifische Vorgaben haben weiterhin Vorrang ({n}).",
+   "changes": "Änderungen an gemeinsamen Einstellungen · {n}",
+   "current": "Aktuell",
+   "restored": "Nach dem Einspielen",
+   "hidden": "Ausgeblendet",
+   "more": "{n} weitere Änderungen"
   },
   "set": {
    "beforeUpdate": "Vor Updates sichern",
@@ -209,6 +220,94 @@
    },
    "stayStopped": "Nach dem Einspielen gestoppt lassen",
    "stayStoppedHint": "So kannst du fehlende Mods ergänzen und die Reihenfolge vor dem Start anpassen."
+  },
+  "player": {
+   "entry": "Spieler retten",
+   "scope": "Nur ein Profil einspielen. Welt, Stämme und andere Spieler bleiben unverändert.",
+   "none": "Kein unterstütztes Spielerprofil in dieser Backup-Auswahl.",
+   "confirm": "Profil einspielen",
+   "remove": "Hinzugefügtes Profil zurücknehmen",
+   "backup": "Backup auswählen",
+   "search": "Nach Konto-ID oder zuletzt bekanntem Namen suchen",
+   "nameHint": "Die Namen stammen aus der Spielerliste des Servers. Vergleiche die ganze Konto-ID, besonders bei gleichen Namen.",
+   "count": "Gefundene Profile · {n}",
+   "previous": "Zurück",
+   "next": "Weiter",
+   "noName": "Name unbekannt",
+   "inspect": "Vorschau",
+   "inspectId": "Profil für {id} prüfen",
+   "noMatch": "Kein passendes Konto in diesem Backup.",
+   "ignored": "Übersprungene leere oder nicht unterstützte Profile · {n}",
+   "back": "Alle Spieler",
+   "refresh": "Erneut prüfen",
+   "account": "Konto-ID",
+   "lastName": "Zuletzt bekannter Name",
+   "change": "Geplante Änderung",
+   "bytes": "Profilgröße jetzt → danach",
+   "tribes": "Stammesdateien",
+   "tribeCounts": "{old} im Backup · {now} aktuell · {changed} Unterschiede",
+   "tribeId": "Erkannte Stammes-ID jetzt → Backup",
+   "ownership": "Stammeszugehörigkeit und Besitz prüfen",
+   "limit": "Studio vergleicht Stammesdateien und prüft lesbare Charakter- und Stammes-IDs. Ob Bauwerke, Gegenstände und Tiere zugeordnet bleiben, musst du im Spiel prüfen.",
+   "cluster": "Prüfe, dass auf keiner Karte ein Transfer aussteht.",
+   "safety": "Studio prüft das Archiv, erstellt eine Sicherung des aktuellen Spielstands und prüft diese vor dem Dateitausch. Der Server bleibt gestoppt.",
+   "code": "Letzte sechs Zeichen der Konto-ID eingeben",
+   "ack": "Ich habe das Konto geprüft und kenne die Risiken für Besitz und Transfers.",
+   "undoHint": "Die Sicherheitskopie ist bereit. In der Vorschau kannst du die Profiländerung zurücknehmen.",
+   "action": {
+    "add": "Fehlendes Profil ergänzen",
+    "replace": "Vorhandenes Profil ersetzen",
+    "remove": "Unverändertes Profil aus der letzten Rettung entfernen"
+   },
+   "emptySaved": "Das alte Profil war leer. Du findest es zur manuellen Prüfung in der Sicherheitskopie."
+  },
+  "log": {
+   "heading": "Wiederherstellungsverlauf · {n}",
+   "title": "Wiederherstellungsverlauf",
+   "source": "Stand vom {date}",
+   "online": "Online",
+   "stopped": "Eingespielt · gestoppt",
+   "unconfirmed": "Start unbestätigt",
+   "failed": "Fehlgeschlagen",
+   "player": "Spielerprofil",
+   "config": "Einstellungen",
+   "cluster": "Transfers",
+   "saves": "Welt",
+   "safety": "Sicherheitskopie prüfen",
+   "missing": "Sicherheitskopie nicht verfügbar",
+   "interrupted": "Unterbrochen · Dateien prüfen"
+  }
+ },
+ "backup": {
+  "error": {
+   "cluster_id": "Der ursprüngliche Cluster ist unbekannt oder ein anderer. Lass die Transfers weg.",
+   "config_busy": "Stoppe die übrigen Karten dieser Installation, bevor du Einstellungen einspielst.",
+   "config": "Diese Einstellungen lassen sich nicht sicher übernehmen. Lass sie weg oder prüfe die INI-Dateien.",
+   "preview_changed": "Backup oder Ziel hat sich geändert. Öffne die Vorschau erneut.",
+   "live_path": "Eine Verknüpfung, eine unlesbare Datei oder ein Namenskonflikt verhindert das Einspielen. Prüfe die Zielordner.",
+   "recovery_start": "Nach dem fehlgeschlagenen Einspielen wurde der Start des alten Servers nicht bestätigt. Prüfe das Protokoll.",
+   "start_failed": "Dateien wiederhergestellt. Der Start wurde nicht bestätigt. Prüfe vor dem Neustart das Protokoll.",
+   "history": "Der Eintrag konnte nicht im Wiederherstellungsverlauf gespeichert werden."
+  },
+  "player": {
+   "invalid": "Das Profil fehlt, ist mehrdeutig oder lässt sich nicht lesen.",
+   "origin": "Wähle ein Studio-Backup dieses Servers, dieser Karte und dieses Clusters.",
+   "offline": "Stoppe diesen Server und alle Karten seines Clusters. Aktualisiere anschließend die Vorschau.",
+   "duplicate": "Dieses Konto hat auch ein Profil auf einer anderen Clusterkarte. Kläre zuerst den Konflikt.",
+   "transfer": "Im Cluster oder Backup gibt es Transferdaten für dieses Konto. Prüfe zuerst die Transfers.",
+   "identity": "Charakter- oder Stammes-IDs widersprechen sich. Wähle einen passenden Stand oder prüfe eine Kopie.",
+   "same": "Das Profil stimmt bereits mit dem Backup überein.",
+   "confirm": "Prüfe vor dem Einspielen die Konto-ID und den Hinweis zum Besitz.",
+   "world": "Für ein einzelnes Profil braucht diese Karte zunächst einen aktuellen Weltspielstand.",
+   "undo_changed": "Profil, Stämme oder Welt haben sich seit der Rettung geändert. Automatisches Entfernen ist nicht mehr sicher.",
+   "done": "Spielerprofil wiederhergestellt. Der Server bleibt gestoppt.",
+   "undone": "Das neu hinzugefügte Profil wurde nach einer Sicherung entfernt.",
+   "rollback": "Eine fremde Datei hat das Profil ersetzt. Lass den Server gestoppt und prüfe die Sicherheitskopie und die Datei .studio-player-*.old."
+  }
+ },
+ "job": {
+  "kind": {
+   "restore_player": "Spielerrettung"
   }
  }
 }

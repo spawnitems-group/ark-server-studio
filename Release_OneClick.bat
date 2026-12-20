@@ -2,7 +2,7 @@
 rem One click: tests, build, source upload (no force-push), VirusTotal scan, GitLab release + GitHub mirror & release
 rem with download, checksums and description. Keys (GitLab, VirusTotal, GitHub) are stored encrypted (DPAPI) for your
 rem Windows user outside this folder (%APPDATA%\SpawnItems\Release\keys.dat, shared by all SpawnItems tools).
-rem Options: --setup (keys)  --dry-run (check only)  --skip-build  --github-sync (GitHub only)
+rem Options: --setup (keys)  --dry-run (check only)  --github-sync (GitHub only)
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
@@ -17,6 +17,6 @@ if not defined PY set "PY=python"
 if "%PY:~0,3%"=="py " (%PY% tools\release_oneclick.py %*) else ("%PY%" tools\release_oneclick.py %*)
 set "RC=%ERRORLEVEL%"
 echo.
-if "%RC%"=="0" (echo Fertig.) else (echo Abgebrochen - siehe Meldungen oben. Es wurde nichts ueberschrieben.)
+if "%RC%"=="0" (echo Fertig.) else (echo Abgebrochen - siehe Meldungen oben. Vor erneutem Start den Stand auf beiden Plattformen pruefen.)
 pause
 exit /b %RC%

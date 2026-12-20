@@ -28,19 +28,20 @@ import threading
 import time
 import urllib.request
 import zipfile
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 from . import config_store as cs
 from . import instance as inst_mod
 from . import ports as ports_mod
-from . import services, winproc
+from . import maintenance, services, sim_guard, winproc
 from . import steam as steam_mod
 from .events import BUS, log_event, toast
 from .instance import (CmdlineError, ServerPaths, ServerRuntime, StopRefused, build_cmdline, effective_map,
                        quote_path, split_windows_cmdline)
 from .jobs import JOBS, Job, JobCancelled, JobFailed
-from .rcon import RconConnectionError, RconError, parse_list_players
+from .rcon import RconConnectionError, RconError
 
 _log = logging.getLogger(__name__)
 
@@ -168,6 +169,9 @@ class Manager:
         self._lock = threading.RLock()
         self._runtimes: dict[str, ServerRuntime] = {}
         self._queues: dict[str, _SerialQueue] = {}
+        self._restore_owners: dict[str, tuple[int, str]] = {}
+        self._settings_writers: set[str] = set()
+        self._background_ops: dict[str, set] = collections.defaultdict(set)
         self._iqueues: dict[str, _SerialQueue] = {}
         self._install_busy: dict[str, Job] = {}          # iid -> job that owns the install (blocks starts)
         self._install_ops: dict[str, dict] = {}          # iid -> {"state": installing|updating, "job": Job}
@@ -283,6 +287,15 @@ class Manager:
         return sorted([s for s in cfg["servers"] if s.get("install_id") == iid],
                       key=lambda s: (s.get("order", 0), s.get("name", "")))
 
+    def _check_install_mode(self, root: Path, *, claim=False, job=False):
+        try:
+            sim_guard.check_install(root, self.sim, claim=claim)
+        except sim_guard.ModeError as exc:
+            key = "error.sim_install_live" if self.sim else "error.sim_install_fake"
+            if job:
+                raise JobFailed(str(exc), key) from None
+            raise ManagerError(409, "simulation_mismatch", key, str(exc)) from None
+
     def default_install_root(self) -> Path:
         app = self.store.app()
         if app.get("default_install_root"):
@@ -361,6 +374,7 @@ class Manager:
         players = (ev.get("data") or {}).get("players")
         if rt is not None and isinstance(players, list) and len(players) != rt.players:
             rt.players = len(players)
+            rt.players_checked_at = None
             rt.mark_dirty()
 
     def _on_metrics_event(self, ev: dict) -> None:
@@ -390,6 +404,61 @@ class Manager:
         except KeyError:
             return False
 
+    def _require_unreserved(self, iid, sid=None, restore_call=False):
+        owner = self._restore_owners.get(iid)
+        if owner and not (restore_call and owner == (threading.get_ident(), sid)):
+            raise ManagerError(409, "restore_in_progress", "error.restore_in_progress")
+
+    @contextmanager
+    def restore_guard(self, sid, parts):
+        """One atomic admission point shared by restores, queues and INI writers."""
+        pin = getattr(self.store, "pin_installation", None)
+        scope = pin(sid, "cluster" in parts) if callable(pin) else nullcontext(
+            (self._cfg(), {self._server(sid)["install_id"]}))
+        with ExitStack() as stack:
+            try:
+                cfg, installs = stack.enter_context(scope)
+            except cs.ConfigError as exc:
+                raise ManagerError(409, "restore_in_progress", "error.restore_in_progress") from exc
+            members = [s["id"] for s in cfg["servers"] if s["install_id"] in installs]
+            if getattr(self.store, "simulation", None) is not None:
+                for iid in installs:
+                    self._check_install_mode(Path(cs.find(cfg, "installs", iid)["path"]))
+            with self._lock:
+                for iid in installs:
+                    self._require_unreserved(iid)
+                    if (iid in self._settings_writers or iid in self._install_busy
+                            or self._iqueue(iid).busy() or self._background_ops.get(iid)):
+                        raise ManagerError(409, "install_busy", "error.install_busy")
+                if any(self._queue(s).busy() for s in members):
+                    raise ManagerError(409, "install_busy", "error.install_busy")
+                for iid in installs:
+                    self._restore_owners[iid] = (threading.get_ident(), sid)
+            try:
+                yield
+            finally:
+                with self._lock:
+                    for iid in installs:
+                        self._restore_owners.pop(iid, None)
+
+    @contextmanager
+    def settings_guard(self, sid):
+        with self._lock:
+            iid = self._server(sid)["install_id"]
+            self._require_unreserved(iid)
+            if getattr(self.store, "simulation", None) is not None:
+                self._check_install_mode(Path(self._install(iid)["path"]))
+            if (iid in self._settings_writers or iid in self._install_busy or self._iqueue(iid).busy()
+                    or self._background_ops.get(iid)
+                    or any(self._queue(s["id"]).busy() for s in self._servers_of_install(iid))):
+                raise ManagerError(409, "install_busy", "error.install_busy")
+            self._settings_writers.add(iid)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._settings_writers.discard(iid)
+
     def is_busy(self, sid: str) -> bool:
         try:
             srv = self._server(sid)
@@ -397,7 +466,11 @@ class Manager:
             return False
         if self._queue(sid).busy():
             return True
-        bj = self._install_busy.get(srv.get("install_id"))
+        iid = srv.get("install_id")
+        with self._lock:
+            if iid in self._restore_owners or self._background_ops.get(iid):
+                return True
+        bj = self._install_busy.get(iid)
         return bj is not None and bj.finished is None
 
     def mark_needs_restart(self, sid: str) -> None:
@@ -508,6 +581,8 @@ class Manager:
                                               or []),
                 "countdown": core["countdown"], "job": job, "last_crash": last_crash, "watchdog": wd,
                 "next_schedule": self._svc_call("scheduler", ("next_for", "next_schedule"), sid),
+                "players_checked_at": core["players_checked_at"] if live else None,
+                "last_player_seen_at": core.get("last_player_seen_at") if live else None,
                 "rcon_ok": core["rcon_ok"], "needs_restart": needs_restart, "warnings": core["warnings"],
                 "safe_mode": core["safe_mode"], "build_check": self._build_check.get(iid)}
         for k, v in core["extra"].items():
@@ -646,7 +721,8 @@ class Manager:
             rt.rcon("ListPlayers", timeout=5.0)
         except (RconError, ValueError):
             return
-        rt.mark_online("rcon")
+        if rt.players_checked_at is not None:
+            rt.mark_online("rcon")
 
     @staticmethod
     def _probe_alive(rt: ServerRuntime) -> None:
@@ -667,7 +743,19 @@ class Manager:
 
     # ================================================================== job plumbing
     def _submit(self, sid: str, kind: str, fn: Callable[[Job], Optional[dict]], dedupe: tuple = (),
-                cancellable: bool = False, install_id: Optional[str] = None) -> Job:
+                cancellable: bool = False, install_id: Optional[str] = None, *, restore_call=False,
+                install_owner=None) -> Job:
+        with self._lock:
+            iid = self._server(sid)["install_id"]
+            self._require_unreserved(iid, sid, restore_call)
+            if iid in self._settings_writers and kind in ("start", "restart"):
+                raise ManagerError(409, "install_busy", "error.install_busy")
+            owner = self._install_busy.get(iid)
+            if owner is not None and owner is not install_owner and owner.finished is None:
+                raise ManagerError(409, "install_busy", "error.install_busy")
+            return self._enqueue(sid, kind, fn, dedupe, cancellable, install_id)
+
+    def _enqueue(self, sid, kind, fn, dedupe, cancellable, install_id):
         q = self._queue(sid)
         if dedupe:
             existing = q.find(dedupe)
@@ -693,6 +781,13 @@ class Manager:
 
     def _submit_install(self, iid: str, kind: str, fn: Callable[[Job], Optional[dict]], dedupe: tuple = (),
                         cancellable: bool = True) -> Job:
+        with self._lock:
+            self._require_unreserved(iid)
+            if iid in self._settings_writers:
+                raise ManagerError(409, "install_busy", "error.install_busy")
+            return self._enqueue_install(iid, kind, fn, dedupe, cancellable)
+
+    def _enqueue_install(self, iid, kind, fn, dedupe, cancellable):
         self._install(iid)
         q = self._iqueue(iid)
         if dedupe:
@@ -725,15 +820,17 @@ class Manager:
         return self._submit(sid, "start", lambda j: self._do_start(j, sid, reason, safe_mode=safe_mode,
                                                                     mods_override=mods_override,
                                                                     wait_online=wait_online),
-                            dedupe=() if (safe_mode or mods_override is not None) else ("start",))
+                            dedupe=() if (safe_mode or mods_override is not None) else ("start",),
+                            restore_call=reason in ("restore", "restore_failed"))
 
     def stop(self, sid: str, countdown_min: float = 0, reason: str = "user", backup: Optional[bool] = None,
-             allow_kill: bool = False) -> Job:
+             allow_kill: bool = False, *, require_empty: bool = False) -> Job:
         self._server(sid)
         self._svc_call("watchdog", ("cancel_pending_restart",), sid)
         return self._submit(sid, "stop", lambda j: self._do_stop(j, sid, countdown_min, reason, backup,
-                                                                  allow_kill=allow_kill),
-                            dedupe=("stop",), cancellable=bool(countdown_min and countdown_min > 0))
+                                                                  allow_kill=allow_kill, require_empty=require_empty),
+                            dedupe=("stop",), cancellable=bool(countdown_min and countdown_min > 0),
+                            restore_call=reason == "restore")
 
     @staticmethod
     def _check_binding(srv, safe_mode):
@@ -744,18 +841,22 @@ class Manager:
                 raise JobFailed("Check -MULTIHOME in Doctor before starting.", "error.binding_" + status, ip=ip)
 
     def restart(self, sid: str, countdown_min: float = 0, reason: str = "user", safe_mode: bool = False,
-                mods_override: Optional[list] = None) -> Job:
+                mods_override: Optional[list] = None, *, require_empty: bool = False) -> Job:
         self._server(sid)
 
         def run(job: Job) -> dict:
             rt = self._rt(sid)
             rep = {}
+            automatic = reason in ("schedule", "mods_update", "doctor_rcon")
             if rt.is_running():
                 self._check_binding(self._server(sid), safe_mode)
-                rep = self._do_stop(job, sid, countdown_min, reason, False, restarting=True, prange=(0, 60))
+                rep = self._do_stop(job, sid, countdown_min, reason, False, restarting=True, prange=(0, 60),
+                                    require_empty=require_empty)
+            if automatic and (not rep or rep.get("was_running") is False):
+                raise JobFailed("Server stopped before the restart.", "error.maintenance_changed")
             try:
                 res = self._do_start(job, sid, reason, safe_mode=safe_mode, mods_override=mods_override,
-                                     prange=(60, 100))
+                                     prange=(60, 100), wait_online=reason == "doctor_rcon")
             except BaseException:
                 if rt.state == "restarting" and not rt.pid:
                     rt.set_state("stopped")
@@ -764,6 +865,25 @@ class Manager:
         return self._submit(sid, "restart", run,
                             dedupe=() if (safe_mode or mods_override is not None) else ("restart",),
                             cancellable=bool(countdown_min and countdown_min > 0))
+
+    def _run_tracked(self, job, action, sids):
+        """Exclude restore during unqueued operations, including cluster countdowns."""
+        def run(j):
+            installs = {self._server(sid)["install_id"] for sid in sids}
+            with self._lock:
+                if any(iid in self._restore_owners for iid in installs):
+                    raise JobFailed("Restore in progress.", "error.restore_in_progress")
+                if any(iid in self._install_busy or iid in self._settings_writers for iid in installs):
+                    raise JobFailed("Installation in use.", "error.install_busy")
+                for iid in installs:
+                    self._background_ops[iid].add(j.id)
+            try:
+                return action(j)
+            finally:
+                with self._lock:
+                    for iid in installs:
+                        self._background_ops[iid].discard(j.id)
+        return JOBS.run(job, run)
 
     def kill(self, sid: str, reason: str = "user_kill") -> Job:
         """Force stop NOW (bypasses the queue; no save). Only our own pid tree."""
@@ -788,7 +908,7 @@ class Manager:
             rt.handle_exit()
             toast("warn", "toast.server_killed", "The server was force-stopped without saving.", server_id=sid)
             return {"was_running": True, "forced": True}
-        return JOBS.run(job, run)
+        return self._run_tracked(job, run, [sid])
 
     def save(self, sid: str) -> Job:
         self._server(sid)
@@ -803,7 +923,7 @@ class Manager:
             except RconError as e:
                 raise JobFailed(f"Saving failed: {e}", "error.save_failed", error=str(e)) from e
             return {"output": out.strip()}
-        return JOBS.run(job, run)
+        return self._run_tracked(job, run, [sid])
 
     def cancel_countdown(self, sid: str) -> bool:
         try:
@@ -843,6 +963,7 @@ class Manager:
                 cluster = None
         paths = ServerPaths.build(srv, inst, self.data_dir)
         upd(0.02, "job.step.checking", "Checking everything before the start…")
+        self._check_install_mode(paths.root, job=True)
         if not paths.exe.exists():
             raise JobFailed("The server files are not installed yet.", "error.not_installed", path=str(paths.root))
         bj = self._install_busy.get(inst["id"])
@@ -1020,13 +1141,13 @@ class Manager:
     # ------------------------------------------------------------------ stop flow
     def _do_stop(self, job: Job, sid: str, countdown_min: float, reason: str, backup: Optional[bool], *,
                  allow_kill: bool = False, restarting: bool = False, skip_save: bool = False,
-                 hold: Optional[str] = None, prange: tuple = (0, 100)) -> dict:
+                 hold: Optional[str] = None, prange: tuple = (0, 100), require_empty: bool = False) -> dict:
         rt = self._rt(sid)
         if not rt.is_running():
             rt.handle_exit()
             return {"was_running": False}
         p0, p1 = prange
-        safe_stop = not allow_kill and not skip_save and getattr(job, "kind", None) == "stop"
+        safe_stop = not allow_kill and not skip_save and (getattr(job, "kind", None) == "stop" or reason == "doctor_rcon")
         if safe_stop and rt.state == "starting" and rt.online_at is None:
             job.update(progress=p0, step="job.step.waiting_ready_stop",
                        message="Stop queued until the world can be saved")
@@ -1043,6 +1164,14 @@ class Manager:
             mid = p0 + (p1 - p0) * 0.5
             self._countdown(job, [sid], countdown_min, "restart" if restarting else "stop", reason, (p0, mid))
             p0 = mid
+        if reason == "mods_update":
+            server = self._server(sid)
+            au = server.get("auto_update") or {}
+            if not (au.get("enabled") and au.get("mods_too") and au.get("policy") in ("when_empty", "now")):
+                raise JobFailed("Maintenance policy changed.", "error.maintenance_changed")
+            require_empty |= bool(server.get("restart_when_empty") or au["policy"] == "when_empty")
+        if require_empty:
+            self._confirm_empty([sid])
         save_dir = None
         try:
             save_dir = self.paths(sid).save_dir
@@ -1055,7 +1184,9 @@ class Manager:
         rt.set_state("restarting" if restarting else "stopping", "saving")
         try:
             rep = rt.graceful_stop(job, skip_save=skip_save, allow_kill=allow_kill, progress=(p0, p1),
-                                   save_dir=save_dir, strict=safe_stop or reason == "studio_exit")
+                                   save_dir=save_dir, require_empty=require_empty,
+                                   strict=safe_stop or require_empty or reason in ("studio_exit", "mods_update",
+                                                                                  "schedule", "auto_update"))
         except StopRefused:
             with rt.lock:
                 rt.hold_state = None
@@ -1107,7 +1238,7 @@ class Manager:
                 if not rt.is_running():
                     continue
                 try:
-                    if parse_list_players(rt.rcon("ListPlayers", timeout=5)):
+                    if rt.rcon("ListPlayers", timeout=5).strip().casefold() != "no players connected":
                         return False
                 except (RconError, ValueError):
                     return False
@@ -1168,8 +1299,7 @@ class Manager:
 
     def save_world(self, sid: str, timeout: float = 120.0) -> bool:
         try:
-            self.rcon(sid, "SaveWorld", timeout=timeout)
-            return True
+            return "world saved" in self.rcon(sid, "SaveWorld", timeout=timeout).lower()
         except RconError:
             return False
 
@@ -1221,25 +1351,40 @@ class Manager:
         return self.update(iid, countdown_min=countdown_min, validate=True, reason=reason)
 
     def autopilot_update(self, iid: str, reason: str = "schedule", countdown_min: Optional[float] = None,
-                         force: bool = False) -> Job:
+                         force: bool = False, *, automatic: str = "", require_empty: bool = False) -> Job:
         """Patch day: check → countdown → save → stop → backup → update (+ build guard) → start in order →
         verify online → notify; restore the previous state where possible on failure."""
         self._install(iid)
 
         def run(j: Job) -> dict:
             return self._orchestrate(j, self._cluster_installs([iid]), countdown_min=countdown_min, validate=False,
-                                     reason=reason, check_latest=not force, backup=True)
+                                     reason=reason, check_latest=not force, backup=True,
+                                     automatic=automatic, require_empty=require_empty)
         return self._submit_install(iid, "autopilot", run, dedupe=("autopilot", "update", "validate"))
 
     def _cluster_installs(self, iids: list) -> list:
         """iids + installs of all cluster mates of servers on them (version parity)."""
-        cfg = self._cfg()
-        out = list(dict.fromkeys(iids))
-        cids = {s.get("cluster_id") for s in cfg["servers"] if s.get("install_id") in out and s.get("cluster_id")}
-        for s in cfg["servers"]:
-            if s.get("cluster_id") in cids and s.get("install_id") not in out:
-                out.append(s["install_id"])
-        return out
+        return maintenance.affected(self._cfg()["servers"], iids)
+
+    def _confirm_empty(self, sids):
+        for sid in sids:
+            try:
+                reply = self.rcon(sid, "ListPlayers", timeout=8)
+            except (RconError, ValueError):
+                reply = ""
+            if (reply or "").strip().casefold() != "no players connected":
+                raise JobFailed("Player check no longer confirms an empty server.", "error.occupancy_changed")
+
+    def _guard_automatic(self, requested, mode, only_empty, *, final=False):
+        servers = self._cfg()["servers"]
+        ids = maintenance.affected(servers, [requested[0]])
+        rows = maintenance.scope(self, servers, requested[0], is_busy=False)
+        status = maintenance.decision(rows, scheduled=mode == "schedule", only_empty=only_empty)
+        if set(ids) != set(requested) or status != "ready":
+            raise JobFailed("Maintenance policy or server state changed.", "error.maintenance_changed")
+        if final and (only_empty or maintenance.requires_empty(rows)):
+            self._confirm_empty(r["id"] for r in rows if r["running"])
+        return only_empty or maintenance.requires_empty(rows)
 
     def _install_flow(self, job: Job, iid: str) -> dict:
         self._mark_install(iid, job, "installing")
@@ -1253,6 +1398,9 @@ class Manager:
     def _claim_installs(self, iids: list, job: Job) -> None:
         with self._lock:
             for iid in iids:
+                self._require_unreserved(iid)
+                if iid in self._settings_writers:
+                    raise JobFailed("Settings are being saved.", "error.install_busy")
                 owner = self._install_busy.get(iid)
                 if owner is not None and owner is not job and owner.finished is None:
                     raise JobFailed("Installation already in use.", "error.install_busy")
@@ -1356,6 +1504,7 @@ class Manager:
         if not str(inst.get("path") or "").strip():
             raise JobFailed("No installation folder is set.", "error.install_path_missing")
         root = Path(str(inst["path"]))
+        self._check_install_mode(root, job=True)
         self._check_install_path(root, first=not (root / "steamapps").exists())
         before = steam_mod.read_app_manifest(root)
         old_build = before.buildid if before else None
@@ -1573,7 +1722,12 @@ class Manager:
 
     # ------------------------------------------------------------------ orchestrated update (patch day)
     def _orchestrate(self, job: Job, iids: list, *, countdown_min: Optional[float], validate: bool,
-                     reason: str, check_latest: bool, backup: bool) -> dict:
+                     reason: str, check_latest: bool, backup: bool, automatic: str = "",
+                     require_empty: bool = False, review=None) -> dict:
+        from . import operations
+        requested = tuple(iids)
+        if automatic:
+            self._guard_automatic(requested, automatic, require_empty)
         cfg = self._cfg()
         insts = {i: cs.find(cfg, "installs", i) for i in iids}
         warnings: list[dict] = []
@@ -1599,10 +1753,38 @@ class Manager:
             iids = todo
         servers = [s for s in cfg["servers"] if s.get("install_id") in iids]
         running = [s["id"] for s in servers if self._rt(s["id"]).is_running()]
-        self._claim_installs(iids, job)
+        # Freeze the promised backup set. A disappearing world must fail backup,
+        # even if it vanishes in the narrow gap between the last check and stop.
+        required = {s["id"] for s in servers if backup and (s.get("backup") or {}).get("before_update", True)
+                    and (s["id"] in running or ServerPaths.build(s, insts[s["install_id"]]).save_dir.exists())}
+        if required and services.backups is None:
+            raise JobFailed("The configured pre-update backup is unavailable.", "error.update_backup_unavailable")
+        with self._lock:
+            if (any(self._queue(s["id"]).busy() for s in servers)
+                    or any(self._background_ops.get(i) or i in self._settings_writers for i in iids)):
+                raise JobFailed("Installation in use.", "error.install_busy")
+            self._claim_installs(iids, job)
+            if set(running) != {s["id"] for s in servers if self._rt(s["id"]).is_running()}:
+                for i in iids:
+                    self._unmark_install(i, job)
+                raise JobFailed("Servers changed.", "error.maintenance_changed")
         stopped_by_us: list[str] = []
         try:
+            parent = getattr(job, "parent", job)
+            parent.phases = ["checking"]
+            if running:
+                if countdown_min is None or countdown_min > 0:
+                    parent.phases.append("countdown")
+                parent.phases.extend(["saving", "stopping"])
+            if required:
+                parent.phases.append("backup")
+            parent.phases.append("updating")
+            if running:
+                parent.phases.append("starting")
+            parent.phases.append("complete")
             job.check_cancel()
+            if review:
+                operations.recheck(self, requested, *review)
             if running:
                 # 1) countdown (shared end time for all affected running servers)
                 cd = countdown_min
@@ -1612,13 +1794,28 @@ class Manager:
                 online = [s for s in running if self._rt(s).online_at is not None]
                 if cd and cd > 0 and online:
                     self._countdown(job, online, cd, "update", reason, (2, 20))
+                if review:
+                    operations.recheck(self, requested, *review)
+                if automatic:
+                    require_empty = self._guard_automatic(requested, automatic, require_empty, final=True)
+                elif require_empty:
+                    self._confirm_empty(running)
                 # 2) SaveWorld on all, then 3) DoExit on all (two-stage stop)
                 job.update(progress=21, step="job.step.saving_world", message="Saving all worlds…")
                 saved = self._parallel(running, lambda sid: self.save_world(sid, timeout=120))
                 job.check_cancel()
+                if any(saved.get(sid) is not True for sid in running):
+                    raise JobFailed("SaveWorld was not confirmed.", "error.stop_rcon_unreachable")
+                if review:
+                    operations.recheck(self, requested, *review)
+                if automatic:
+                    require_empty = self._guard_automatic(requested, automatic, require_empty, final=True)
+                elif require_empty:
+                    self._confirm_empty(running)
                 job.update(progress=24, step="job.step.stopping_servers", message="Stopping the servers…")
                 stop_jobs = {sid: self._submit(sid, "stop", lambda j, s=sid: self._do_stop(
-                    j, s, 0, reason, False, restarting=True, hold="updating", skip_save=bool(saved.get(s))))
+                    j, s, 0, reason, False, restarting=True, hold="updating", skip_save=True, require_empty=require_empty),
+                    install_owner=job)
                     for sid in running}
                 failed = []
                 for sid, sj in stop_jobs.items():
@@ -1628,13 +1825,11 @@ class Manager:
                         stopped_by_us.append(sid)
                 if failed:
                     names = ", ".join(self._name(s) for s in failed)
-                    self._restart_servers(job, stopped_by_us, reason, "restore")
-                    stopped_by_us = []
                     raise JobFailed(f"Could not stop {names} safely – update aborted, nothing changed.",
                                     "error.update_stop_failed", servers=names)
             # 4) safety backups (cold – the servers are stopped)
             if backup:
-                self._pre_update_backups(job, servers, insts, running, reason, warnings, stopped_by_us)
+                self._pre_update_backups(job, servers, insts, required, reason, warnings, stopped_by_us)
             # 5) update each install (sequential, one SteamCMD at a time)
             results = {}
             for k, i in enumerate(iids):
@@ -1644,12 +1839,10 @@ class Manager:
                     results[i] = self._steam_update(job, i, validate=validate,
                                                     prange=(33 + 50 * k / len(iids), 33 + 50 * (k + 1) / len(iids)))
                 except (JobFailed, JobCancelled) as e:
-                    for j2 in iids:
-                        self._unmark_install(j2, job)
                     exe_ok = all(Path(str(insts[x].get("path") or "")).joinpath(*inst_mod.EXE_REL).exists()
                                  for x in iids)
-                    restarted = self._restart_servers(job, stopped_by_us, reason, "restore",
-                                                      ignore_parity=True) if exe_ok else []
+                    restarted = self._restart_servers(job, stopped_by_us, reason, "restore") if exe_ok else []
+                    missing = [s for s in stopped_by_us if s not in restarted]
                     stopped_by_us = []
                     for s in servers:
                         iid = s["install_id"]
@@ -1660,6 +1853,9 @@ class Manager:
                                                               "restarted": resumed,
                                                               "restarted_old_build": bool(installed) and
                                                               str(installed) == str(old_builds.get(iid))})
+                    if missing:
+                        raise JobFailed("Update failed and not all servers recovered.", "error.maintenance_recovery",
+                                        servers=", ".join(self._name(s) for s in missing)) from e
                     if not isinstance(e, JobCancelled):
                         toast("error", "toast.update_failed_restarted" if restarted else "toast.update_failed",
                               "The update failed ({error})." + (" At least one server restarted. Check each server’s build."
@@ -1673,6 +1869,8 @@ class Manager:
             builds = sorted({r["new_buildid"] for r in results.values()})
             if len(builds) > 1:
                 warnings.append({"key": "warn.cluster_build_mismatch", "params": {"builds": ", ".join(builds)}})
+            # Recovery is mandatory after touching game files. A late cancellation
+            # may prevent the next independent group but cannot strand this one.
             # 7) start what was running, in order, wait online, cluster start gap
             failed_start = self._restart_servers(job, stopped_by_us, reason, "after_update", prange=(84, 99),
                                                  want_failures=True)
@@ -1698,30 +1896,36 @@ class Manager:
             return {"updated": old != new, "old_buildid": old, "new_buildid": new, "installs": results,
                     "servers_restarted": running, "warnings": warnings}
         finally:
-            with self._lock:
-                for i in iids:
-                    if self._install_busy.get(i) is job:
-                        del self._install_busy[i]
-                    op = self._install_ops.get(i)
-                    if op and op["job"] is job:
-                        del self._install_ops[i]
-            if stopped_by_us:                     # unexpected exception path: never leave servers down silently
-                self._restart_servers(job, stopped_by_us, reason, "restore", ignore_parity=True)
-            for s in servers:
-                rt = self._rt(s["id"])
-                if not rt.pid and rt.state in ("updating", "restarting", "installing"):
-                    rt.set_state("stopped")
+            try:
+                if stopped_by_us:
+                    resumed = self._restart_servers(job, stopped_by_us, reason, "restore")
+                    missing = [s for s in stopped_by_us if s not in resumed]
+                    if missing:
+                        raise JobFailed("Could not recover every stopped server.", "error.maintenance_recovery",
+                                        servers=", ".join(self._name(s) for s in missing))
+            finally:
+                # The claim must cover recovery too, including a cancelled SteamCMD job.
+                with self._lock:
+                    for i in iids:
+                        if self._install_busy.get(i) is job:
+                            del self._install_busy[i]
+                        op = self._install_ops.get(i)
+                        if op and op["job"] is job:
+                            del self._install_ops[i]
+                for s in servers:
+                    rt = self._rt(s["id"])
+                    if not rt.pid and rt.state in ("updating", "restarting", "installing"):
+                        rt.set_state("stopped")
 
-    def _pre_update_backups(self, job: Job, servers: list, insts: dict, running: list, reason: str,
+    def _pre_update_backups(self, job: Job, servers: list, insts: dict, required, reason: str,
                             warnings: list, stopped_by_us: list) -> None:
         bsvc = services.backups
         targets = [s for s in servers if (s.get("backup") or {}).get("before_update", True)
-                   and (s["id"] in running or ServerPaths.build(s, insts[s["install_id"]]).save_dir.exists())]
+                   and (s["id"] in required or ServerPaths.build(s, insts[s["install_id"]]).save_dir.exists())]
         if not targets:
             return
         if bsvc is None:
-            warnings.append({"key": "warn.backup_service_unavailable", "params": {}})
-            return
+            raise JobFailed("The configured pre-update backup is unavailable.", "error.update_backup_unavailable")
         for n, s in enumerate(targets):
             job.update(progress=26 + 6 * n / len(targets), step="job.step.backup", message=f"Backing up {s['name']}…")
             try:
@@ -1735,10 +1939,7 @@ class Manager:
                         if getattr(bj, "state", "done") != "done":
                             raise RuntimeError(getattr(bj, "error", None) or "backup failed")
             except Exception as e:  # noqa: BLE001
-                self._restart_servers(job, list(stopped_by_us), reason, "restore")
-                stopped_by_us.clear()
-                raise JobFailed(f"The safety backup of {s['name']} failed – update aborted, servers restarted "
-                                "unchanged.", "error.update_backup_failed", server=s["name"], error=str(e)) from e
+                raise JobFailed(f"The safety backup of {s['name']} failed – update aborted.", "error.update_backup_failed", server=s["name"], error=str(e)) from e
 
     def _restart_servers(self, job: Job, sids: list, reason: str, why: str, *, ignore_parity: bool = False,
                          prange: tuple = (90, 99), want_failures: bool = False) -> list:
@@ -1767,7 +1968,8 @@ class Manager:
             job.update(progress=p0 + (p1 - p0) * n / len(order), step="job.step.starting_servers",
                        message=f"Starting {srv['name']}…")
             sj = self._submit(sid, "start", lambda j, s=sid: self._do_start(
-                j, s, f"{reason}:{why}", wait_online=True, internal=True, ignore_parity=ignore_parity))
+                j, s, f"{reason}:{why}", wait_online=True, internal=True, ignore_parity=ignore_parity),
+                install_owner=job)
             st = self._wait(sj, ONLINE_TIMEOUT_S + 120)
             (ok if st == "done" else failed).append(sid)
         return failed if want_failures else ok
@@ -1828,7 +2030,7 @@ class Manager:
                     raise JobFailed("Some maps did not come online: " + names, "error.cluster_start_failed",
                                     servers=names)
             return res
-        return JOBS.run(job, run)
+        return self._run_tracked(job, run, [s["id"] for s in members])
 
     def _stop_many(self, job: Job, sids: list, countdown_min: float, reason: str, restarting: bool) -> list:
         online = [s for s in sids if self._rt(s).online_at is not None]
@@ -1836,6 +2038,9 @@ class Manager:
             self._countdown(job, online, countdown_min, "restart" if restarting else "stop", reason, (0, 30))
         job.update(progress=32, step="job.step.saving_world", message="Saving all worlds…")
         saved = self._parallel(sids, lambda s: self.save_world(s, timeout=120))
+        job.check_cancel()
+        if any(saved.get(sid) is not True for sid in sids):
+            raise JobFailed("SaveWorld was not confirmed.", "error.stop_rcon_unreachable")
         jobs = {s: self._submit(s, "stop", lambda j, x=s: self._do_stop(
             j, x, 0, reason, False if restarting else None, restarting=restarting, skip_save=bool(saved.get(x))))
             for s in sids}
@@ -1843,6 +2048,8 @@ class Manager:
         failed = [s for s, sj in jobs.items() if self._wait(sj, 420) != "done"]
         if failed:
             names = ", ".join(self._name(s) for s in failed)
+            if restarting:
+                self._restart_servers(job, [sid for sid in sids if sid not in failed], reason, "restore")
             raise JobFailed("Some maps could not be stopped safely: " + names, "error.cluster_stop_failed",
                             servers=names)
         return sids
@@ -1936,6 +2143,7 @@ class Manager:
         if any(_norm_path(i.get("path")) == _norm_path(s) for i in cfg["installs"]):
             raise ManagerError(409, "install_exists", "error.install_exists", path=s)
         inst = cs.new_install(s, name=_clean_name(name, "name")[:64])
+        self._check_install_mode(Path(s), claim=self.sim)
         man = steam_mod.read_app_manifest(s)
         if man and man.buildid:
             inst["buildid"] = str(man.buildid)
@@ -1948,6 +2156,8 @@ class Manager:
 
     def delete_install(self, iid: str, delete_files: bool = False) -> dict:
         inst = self._install(iid)
+        if delete_files:
+            self._check_install_mode(Path(inst["path"]))
         users = self._servers_of_install(iid)
         if users:
             raise ManagerError(409, "install_in_use", "error.install_in_use",
@@ -1966,6 +2176,7 @@ class Manager:
 
         def run(j: Job) -> dict:
             j.update(progress=None, step="job.step.deleting_files", message="Deleting the server files…")
+            self._check_install_mode(root, job=True)
             shutil.rmtree(root, ignore_errors=True)
             return {"path": str(root), "deleted": not root.exists()}
         return JOBS.run(job, run)
@@ -2001,6 +2212,8 @@ class Manager:
         others = [s for s in self._servers_of_install(inst["id"]) if s["id"] != sid]
         paths = self.paths(sid)
         drop_install = bool(delete_files and not others)
+        if delete_files:
+            self._check_install_mode(paths.root)
 
         def mut(c):
             c["servers"] = [s for s in c["servers"] if s["id"] != sid]
@@ -2016,6 +2229,7 @@ class Manager:
             if drop_install:
                 job = self._delete_install_files(inst)
             elif paths.save_dir.exists() and _is_inside(paths.save_dir, paths.saved):
+                self._check_install_mode(paths.root)
                 shutil.rmtree(paths.save_dir, ignore_errors=True)
         for p in self.logs_dir.glob(f"{sid}-stdout*.log"):
             _safe(p.unlink)

@@ -45,7 +45,7 @@
    "read": "Nur ansehen",
    "control": "Steuern",
    "readHint": "Dieser PC sieht Servernamen, Karten, Spielerzahl und Status. Er kann keine Aktionen ausführen.",
-   "controlHint": "Dieser PC darf zusätzlich alle Server auf diesem Gerät starten, regulär stoppen und sichern."
+   "controlHint": "Auf den ausgewählten Servern sind nur die markierten Aktionen verfügbar."
   },
   "clients": {
    "title": "Berechtigte PCs",
@@ -128,14 +128,36 @@
    "offline": "Prüfe, ob Studio auf dem anderen PC läuft, der Zugriff aktiviert ist und das private Netzwerk oder VPN verbunden ist.",
    "disabled": "Der Fernzugriff auf diesem PC ist deaktiviert.",
    "denied": "Der Zugriff wurde abgelehnt. Prüfe die Berechtigung auf dem Server-PC und verbinde ihn bei Bedarf erneut.",
-   "invite": "Prüfe den Code und den Betriebsmodus. Nutze eine neue Einladung, falls der Code abgelaufen oder bereits eingelöst ist.",
+   "invite": "Prüfe Code und Betriebsmodus. Verwende auf beiden PCs Studio 2.3 oder neuer und erstelle bei Bedarf einen neuen Code.",
    "exists": "Dieser PC ist bereits verbunden.",
    "missing": "Die Verbindung besteht nicht mehr. Aktualisiere die Übersicht.",
    "storage": "Der geschützte Schlüsselspeicher ist nicht verfügbar. Prüfe dein Windows-Benutzerkonto.",
    "bind": "Adresse oder Port ist nicht verfügbar. Prüfe das Netzwerk und wähle einen freien Port.",
    "timeout": "Keine rechtzeitige Antwort. Prüfe zuerst den Status, bevor du einen Auftrag erneut sendest.",
-   "failed": "Verbindung fehlgeschlagen. Prüfe den Status auf dem Server-PC, bevor du die Aktion wiederholst."
+   "failed": "Verbindung fehlgeschlagen. Prüfe den Status auf dem Server-PC, bevor du die Aktion wiederholst.",
+   "unconfirmed": "Der Host hat die Aktivierung nicht bestätigt. Prüfe den gespeicherten PC in der Liste, bevor du ihn erneut koppelst.",
+   "unsaved": "Der Zugriff ist für diese Sitzung eingeschränkt. Windows konnte die Änderung nicht sichern. Versuche es vor dem Neustart erneut, sonst können alte Freigaben wieder gelten."
   },
-  "firstRun": "Einen anderen Server-PC verwalten"
+  "firstRun": "Einen anderen Server-PC verwalten",
+  "access": {
+   "expired": "Abgelaufen",
+   "limit": "Einschränken",
+   "seen": "Letzter Kontakt {time}",
+   "legacy": "Bisherige Freigabe für alle Server, auch für neu angelegte.",
+   "none": "Keine passenden Server",
+   "until": "Gültig bis {time}",
+   "unlimited": "Bis zum Widerruf",
+   "hours": "{n} Std.",
+   "keep": "Bisherige Laufzeit behalten",
+   "manage": "Zugriff für {name} einschränken",
+   "pick": "Sichtbare Server",
+   "future": "Neu angelegte Server bleiben privat. Für die Kopplung brauchen beide PCs Studio 2.3 oder neuer.",
+   "duration": "Zugriffsdauer ab jetzt",
+   "limitHint": "Du kannst Rechte entfernen und die Laufzeit verkürzen. Für mehr Zugriff widerrufe die Freigabe und kopple die PCs neu.",
+   "save": "Einschränkungen übernehmen",
+   "saved": "Zugriff aktualisiert.",
+   "required": "Wähle mindestens einen Server und für die Steuerung mindestens eine Aktion.",
+   "pending": "Der andere PC speichert die Verbindung. Die Freigabe ist noch nicht aktiv."
+  }
  }
 }

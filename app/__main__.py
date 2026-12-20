@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Optional
 
-from . import APP_ID, APP_NAME, __version__, events, paths, services, winproc
+from . import APP_ID, APP_NAME, __version__, events, paths, services, sim_guard, winproc
 
 _log = logging.getLogger("app.main")
 
@@ -303,7 +303,7 @@ def stop_services(created: list[str]) -> None:
 # =============================================================================
 def selftest(args: argparse.Namespace) -> int:
     """Start on a free port, check /api/ping + /api/bootstrap + index, exit 0/1. No window, no tray."""
-    explicit = args.data_dir or (None if os.environ.get("ARKMANAGER_DATA") else tempfile.mkdtemp(prefix="asm-selftest-"))
+    explicit = args.data_dir or tempfile.mkdtemp(prefix="asm-selftest-")
     data_dir = paths.init_data_dir(explicit, sim=args.sim)
     from . import log as applog
     applog.setup_logging(data_dir, debug=args.debug)
@@ -315,7 +315,8 @@ def selftest(args: argparse.Namespace) -> int:
     try:
         from .config_store import ConfigStore
         from .web import server as web
-        services.store = ConfigStore(data_dir / "config.json")
+        sim_guard.check_profile(data_dir, args.sim, claim=True)
+        services.store = ConfigStore(data_dir / "config.json", simulation=args.sim)
         services.data_dir = data_dir
         services.sim = bool(args.sim)
         web.load_api_modules()
@@ -362,7 +363,9 @@ def selftest(args: argparse.Namespace) -> int:
 def open_store(data_dir: Path, sim: bool):
     """Keep automatic v1 migration out of the simulator (real paths and credentials)."""
     from .config_store import ConfigStore
-    return ConfigStore(data_dir / "config.json", migrate_from=[] if sim else paths.v1_config_candidates())
+    sim_guard.check_profile(data_dir, sim, claim=True)
+    return ConfigStore(data_dir / "config.json", migrate_from=[] if sim else paths.v1_config_candidates(),
+                       simulation=sim)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -404,11 +407,19 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1
 
     from .web import server as web
-    store = open_store(data_dir, sim)
+    try:
+        store = open_store(data_dir, sim)
+    except sim_guard.ModeError as exc:
+        inst.release()
+        winproc.message_box(str(exc), error=True)
+        return 1
     services.store = store
     services.sim = sim
     services.data_dir = data_dir
 
+    from .activity import History
+    from .jobs import JOBS
+    JOBS.history = History(data_dir, sim)
     created = wire_services(store, data_dir, sim)
     web.load_api_modules()
     try:
@@ -432,7 +443,6 @@ def main(argv: Optional[list[str]] = None) -> int:
         stopping.set()
 
         def finish():
-            from .jobs import JOBS
             try:
                 if services.fleet is not None:
                     services.fleet.stop()

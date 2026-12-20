@@ -102,7 +102,9 @@ class TestBuildFiles(unittest.TestCase):
             self.assertTrue((PKG / ref).is_file(), ref)
         for folder in ("web", "assets", "data", "tools"):
             self.assertIn(f'_tree("{folder}"', spec)
-        self.assertIn('collect_submodules("app")', spec)
+        self.assertNotIn('collect_submodules("app")', spec)
+        self.assertIn('_policy["bundled_modules"](APPROVED)', spec)
+        self.assertIn('_policy["verify_bundle_modules"](a.pure, APPROVED, ROOT)', spec)
         self.assertIn("--run-tool", spec)
         self.assertTrue((ROOT / "app" / "__init__.py").is_file())
 
@@ -187,29 +189,141 @@ class TestBuildFiles(unittest.TestCase):
         self.assertIn("release\\SHA256SUMS.txt", mk)
         self.assertTrue((ROOT / "docs" / "release_notes" / f"RELEASE_NOTES_{ver}.md").is_file())
 
-    def test_archive_excludes_server_and_user_data(self):
-        import hashlib
+    def _portable_fixture(self):
+        import os
+        import shutil
         import subprocess
         import sys
         import tempfile
-        import shutil
+        from unittest.mock import patch
+        from pkg import make_zip as mk
+
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        env = patch.dict(os.environ, {"ARKSTUDIO_VERSION": ""})
+        env.start()
+        self.addCleanup(env.stop)
+        target = patch.object(mk, "ROOT", root)
+        target.start()
+        self.addCleanup(target.stop)
+        dist = root / "dist/ARK_Server_Studio"
+        internal = dist / "_internal"
+        files = ["app/__init__.py", "pkg/appinfo.py", "pkg/make_zip.py", "CREATE_DESKTOP_SHORTCUT.bat"]
+        for name in files:
+            (root / name).parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(ROOT / name, root / name)
+        for name in ("web/index.html", "tools/fake_asa.py", "tools/fake_steamcmd.py"):
+            (root / name).parent.mkdir(exist_ok=True, parents=True)
+            (internal / name).parent.mkdir(exist_ok=True, parents=True)
+            (root / name).write_bytes(b"fixture")
+            shutil.copyfile(root / name, internal / name)
+            files.append(name)
+        for dest, name in mk.DOCS.items():
+            (root / name).write_bytes(b"public doc")
+            shutil.copyfile(root / name, dist / dest)
+            files.append(name)
+        (root / "tools/public-files.txt").write_text("\n".join(files), encoding="utf-8")
+        (dist / "ARK_Server_Studio.exe").write_bytes(b"synthetic executable")
+        (internal / "python314.dll").write_bytes(b"synthetic runtime")
+        for name in ("data/config.json", "simdata/log.txt"):
+            (dist / name).parent.mkdir(exist_ok=True)
+            (dist / name).write_bytes(b"private")
+        mk.record_build(root, dist, mk._sources(root))
+        subprocess.run([sys.executable, "-B", str(root / "pkg/make_zip.py")], check=True, capture_output=True)
+        archive = next((root / "release").glob("*.zip"))
+        sums = archive.parent / "SHA256SUMS.txt"
+        self.assertEqual(mk.verify_candidate(str(archive), str(sums)), (mk.digest(archive), mk.digest(sums)))
+        return mk, root, dist, archive, sums
+
+    def test_archive_excludes_server_and_user_data(self):
         import zipfile
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            for name in ('app/__init__.py', 'pkg/appinfo.py', 'pkg/make_zip.py', 'CREATE_DESKTOP_SHORTCUT.bat'):
-                (root / name).parent.mkdir(exist_ok=True, parents=True)
-                shutil.copyfile(ROOT / name, root / name)
-            dist = root / 'dist/ARK_Server_Studio'
-            for name in ('_internal/web/index.html', 'data/config.json', 'simdata/log.txt', 'ARK_Server_Studio.exe'):
-                (dist / name).parent.mkdir(parents=True, exist_ok=True)
-                (dist / name).write_bytes(b'test')
-            subprocess.run([sys.executable, str(root / 'pkg/make_zip.py')], check=True, capture_output=True)
-            archive = next((root / 'release').glob('*.zip'))
-            with zipfile.ZipFile(archive) as z:
-                self.assertEqual(set(z.namelist()), {'_internal/web/index.html', 'ARK_Server_Studio.exe',
-                                                     'CREATE_DESKTOP_SHORTCUT.bat'})
-            sums = (root / 'release/SHA256SUMS.txt').read_text('ascii')
-            self.assertIn(hashlib.sha256(archive.read_bytes()).hexdigest(), sums)
+        mk, root, dist, archive, sums = self._portable_fixture()
+        with zipfile.ZipFile(archive) as z:
+            self.assertEqual(set(z.namelist()), {"_internal/web/index.html", "_internal/python314.dll",
+                                                "_internal/tools/fake_asa.py", "_internal/tools/fake_steamcmd.py",
+                                                "ARK_Server_Studio.exe", mk.SHORTCUT, *mk.DOCS})
+
+    def test_zip_refuses_extra_or_modified_runtime_files(self):
+        mk, root, dist, archive, sums = self._portable_fixture()
+        original = archive.read_bytes()
+        private = dist / "_internal/unexpected.txt"
+        private.write_text("private")
+        with self.assertRaises(ValueError):
+            mk.package(root)
+        private.unlink()
+        for name in ("_internal/web/index.html", "_internal/python314.dll", "ARK_Server_Studio.exe", *mk.DOCS):
+            path = dist / name
+            before = path.read_bytes()
+            path.write_bytes(b"private")
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                mk.package(root)
+            path.write_bytes(before)
+        self.assertEqual(archive.read_bytes(), original)
+
+    def test_candidate_rejects_replaced_files_even_with_matching_sidecar(self):
+        import zipfile
+        mk, root, dist, archive, sums = self._portable_fixture()
+        with zipfile.ZipFile(archive) as z:
+            original = {name: z.read(name) for name in z.namelist()}
+        for name in (*original, "extra", "missing", "zip_comment"):
+            with self.subTest(name=name):
+                files = original.copy()
+                if name == "extra":
+                    files["data/config.json"] = b"private"
+                elif name == "missing":
+                    del files[mk.SHORTCUT]
+                elif name in files:
+                    files[name] = bytes(len(files[name]))
+                with zipfile.ZipFile(archive, "w") as z:
+                    for member, data in files.items():
+                        z.writestr(member, data)
+                    if name == "zip_comment":
+                        z.comment = b"unexpected"
+                sums.write_text(f"{mk.digest(dist / 'ARK_Server_Studio.exe')}  ARK_Server_Studio.exe\n"
+                                f"{mk.digest(archive)}  {archive.name}\n", encoding="ascii")
+                with self.assertRaises(ValueError):
+                    mk.verify_candidate(str(archive), str(sums))
+
+    def test_candidate_requires_exact_sums_source_and_build_receipt(self):
+        mk, root, dist, archive, sums = self._portable_fixture()
+        original = sums.read_bytes()
+        for value in (b"", original.splitlines()[1], original + b"extra\n", b"0" * 64 + original[64:]):
+            sums.write_bytes(value)
+            with self.assertRaises(ValueError):
+                mk.verify_candidate(archive, sums)
+        sums.write_bytes(original)
+        for path in (root / "tools/fake_asa.py", root / mk.SHORTCUT, root / "app/__init__.py"):
+            before = path.read_bytes()
+            path.write_bytes(b"unreviewed")
+            with self.assertRaises(ValueError):
+                mk.verify_candidate(archive, sums)
+            path.write_bytes(before)
+        (root / mk.INVENTORY).unlink()
+        with self.assertRaises(ValueError):
+            mk.verify_candidate(archive, sums)
+
+    def test_candidate_rejects_malformed_inventory(self):
+        mk, root, dist, archive, sums = self._portable_fixture()
+        receipt = root / mk.INVENTORY
+        original = json.loads(receipt.read_text("utf8"))
+        for value in (None, {}, "", [0, "0" * 64], ["3", "b" * 64], [3, "?"]):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                original["files"][mk.SHORTCUT] = value
+                receipt.write_text(json.dumps(original), encoding="utf-8")
+                mk.verify_candidate(str(archive), str(sums))
+
+    def test_incomplete_runtime_cannot_approve_itself(self):
+        mk, root, dist, archive, sums = self._portable_fixture()
+        sources = mk._sources(root)
+        for name in ("python314.dll", "tools/fake_asa.py", "tools/fake_steamcmd.py", "web/index.html"):
+            path = dist / "_internal" / name
+            before = path.read_bytes()
+            path.unlink()
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                mk.record_build(root, dist, sources)
+            path.write_bytes(before)
+        mk.verify_candidate(archive, sums)
 
     def test_release_notes_format(self):
         notes = sorted((ROOT / "docs" / "release_notes").glob("RELEASE_NOTES_v*.md"))

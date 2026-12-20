@@ -25,9 +25,11 @@ import os
 import re
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
+from . import sim_guard
 from .events import BUS, toast
 from .util import atomic_write_bytes, gen_id, gen_password, to_bool, to_int
 
@@ -235,7 +237,7 @@ PLATFORMS_RX = re.compile(r"[A-Z0-9]+(\+[A-Z0-9]+)*")
 TIME_RX = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 MOD_ID_RX = re.compile(r"\d{1,12}")
 ALT_SAVE_RX = re.compile(r"[A-Za-z0-9_\-]{0,64}")
-SCHEDULE_KINDS = ("restart", "stop", "start", "backup", "update", "rcon", "broadcast")
+SCHEDULE_KINDS = ("restart", "stop", "start", "backup", "trial", "update", "rcon", "broadcast")
 PRIORITIES = ("idle", "below_normal", "normal", "above_normal", "high")
 SECRET_FIELDS = {"servers": ("server_password",), "installs": ("admin_password",),
                  "app": ("curseforge_api_key", "lan_pin")}
@@ -407,6 +409,8 @@ def _validate_server(s: dict, inst_ids: set, cl_ids: set, errs: list[str]) -> No
             errs.append(f"{jp}: needs a time (at) or an interval (every_min)")
         if at is not None and (not isinstance(at, str) or not TIME_RX.fullmatch(at)):
             errs.append(f"{jp}: at must be HH:MM")
+        if j.get("kind") == "trial" and every is not None and not _is_int(every, 360, 10080):
+            errs.append(f"{jp}: backup trials need at least a six-hour interval")
         if every is not None and not _is_int(every, 1, 10080):
             errs.append(f"{jp}: every_min must be 1..10080")
         days = j.get("days", [])
@@ -561,10 +565,13 @@ class ConfigStore:
     as ``{"level", "key", "text", "params"}``; ``/api/bootstrap`` exposes them.
     """
 
-    def __init__(self, path: Path, migrate_from: Optional[Iterable[Path]] = None):
+    def __init__(self, path: Path, migrate_from: Optional[Iterable[Path]] = None, *,
+                 simulation: Optional[bool] = None):
         self.path = Path(path)
+        self.simulation = simulation
         self.bak = self.path.with_name(self.path.name + ".bak")
         self._lock = threading.RLock()
+        self._reservations: dict[object, tuple] = {}
         self.notices: list[dict] = []
         self._last_good: Optional[bytes] = None
         self._migrate_from = list(migrate_from or [])
@@ -662,6 +669,8 @@ class ConfigStore:
                 cfg = default_config()
                 write = True
         notes = repair(cfg)
+        if self.simulation is not None:
+            sim_guard.check_config(cfg, self.simulation)
         if notes:
             write = True
             _log.warning("config repaired: %s", "; ".join(notes))
@@ -702,6 +711,46 @@ class ConfigStore:
         with self._lock:
             return copy.deepcopy(self._cfg)
 
+    @contextmanager
+    def pin_installation(self, sid: str, include_cluster: bool = False):
+        """Freeze only the affected rows during a restore, including membership changes.
+
+        Do not hold the config lock across game I/O. Only the restore thread may
+        synchronise settings while this reservation exists.
+        """
+        token = object()
+        with self._lock:
+            cfg = copy.deepcopy(self._cfg)
+            target = find(cfg, "servers", sid)
+            cluster = target.get("cluster_id") if include_cluster else None
+            installs = {target["install_id"]}
+            if cluster:
+                installs.update(s["install_id"] for s in cfg["servers"] if s.get("cluster_id") == cluster)
+            if any(installs & held for _, held, _ in self._reservations.values()):
+                raise ConfigError(["Restore in progress. Wait for the restore to finish."])
+            self._reservations[token] = (threading.get_ident(), installs, cluster)
+        try:
+            yield cfg, installs
+        finally:
+            with self._lock:
+                del self._reservations[token]
+
+    def _check_pins(self, candidate):
+        for owner, installs, cid in self._reservations.values():
+            if owner == threading.get_ident():
+                continue
+
+            def protected(cfg):
+                servers = [s for s in cfg.get("servers", []) if s.get("install_id") in installs
+                           or (cid and s.get("cluster_id") == cid)]
+                clusters = {s.get("cluster_id") for s in servers}
+                return (servers, [i for i in cfg.get("installs", []) if i.get("id") in installs],
+                        [c for c in cfg.get("clusters", []) if c.get("id") in clusters],
+                        (cfg.get("app") or {}).get("backup_root"))
+
+            if protected(candidate) != protected(self._cfg):
+                raise ConfigError(["Restore in progress. Wait for the restore to finish."])
+
     def update(self, fn: Callable[[dict], Optional[dict]], changed: Optional[list[str]] = None) -> dict:
         """Apply fn to a copy, validate, persist atomically, publish `config`. Returns the new config.
 
@@ -716,9 +765,15 @@ class ConfigStore:
                 cfg = res
             if not isinstance(cfg, dict):
                 raise ConfigError(["config must be an object"])
+            self._check_pins(cfg)
             new_errs = [e for e in validate(cfg) if e not in before_errs]
             if new_errs:
                 raise ConfigError(new_errs)
+            if self.simulation is not None:
+                try:
+                    sim_guard.check_config(cfg, self.simulation)
+                except sim_guard.ModeError as exc:
+                    raise ConfigError([str(exc)]) from None
             data = self._serialize(cfg)
             if data != self._last_good:
                 self._write_bytes(data)
@@ -737,6 +792,8 @@ class ConfigStore:
         if errs:
             raise ConfigError(errs)
         with self._lock:
+            if self._reservations:
+                raise ConfigError(["Cannot import a configuration during restore."])
             dest_dir = Path(backup_dir) if backup_dir else self.path.parent
             ts = time.strftime("%Y%m%d-%H%M%S")
             dest = dest_dir / f"config.before-{reason}-{ts}-{time.time_ns()}.json"

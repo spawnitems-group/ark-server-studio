@@ -276,6 +276,19 @@ def update_check(req: Request) -> dict:
     return _call(_mgr().update_check, req.params["iid"], force=force)
 
 
+@route("POST", "/api/maintenance/preview")
+def maintenance_preview(req: Request) -> dict:
+    from .operations import preview
+    data = body(req, "installs", "operation")
+    return _call(preview, _mgr(), data["installs"], data["operation"])
+
+
+@route("POST", "/api/maintenance/start")
+def maintenance_start(req: Request) -> dict:
+    from .operations import start
+    return _job(_call(start, _mgr(), body(req, "installs", "operation", "token")))
+
+
 # ------------------------------------------------------------------ clusters
 def _cluster_view(c: dict) -> dict:
     out = dict(c)

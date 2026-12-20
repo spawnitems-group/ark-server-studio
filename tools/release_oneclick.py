@@ -23,6 +23,7 @@ import getpass
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -159,7 +160,8 @@ def http(method, url, headers=None, data=None, timeout=120):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             body, status = r.read(), r.status
     except urllib.error.HTTPError as e:
-        body, status = e.read(), e.code
+        with e:
+            body, status = e.read(), e.code
     try:
         return status, json.loads(body.decode() or "null")
     except ValueError:
@@ -195,19 +197,20 @@ class GitLab:
 
     def upload_package(self, version, path):
         name = os.path.basename(path)
-        with open(path, "rb") as f:
-            st, js = self.api("PUT", f"/packages/generic/{self.pkg}/{version.lstrip('v')}/{name}", raw=f.read(),
-                              ctype="application/octet-stream")
+        st, js = self.api("PUT", f"/packages/generic/{self.pkg}/{version.lstrip('v')}/{name}",
+                          raw=upload_bytes(self, path), ctype="application/octet-stream")
         if st not in (200, 201):
             raise RuntimeError(f"upload of {name} failed (HTTP {st}): {js}")
         return self.package_url(version, name)
 
-    def release(self, tag, name, description, links):
-        payload = {"tag_name": tag, "ref": "main", "name": name, "description": description,
+    def release(self, tag, name, description, links, commit=None):
+        payload = {"tag_name": tag, "ref": commit or "main", "name": name, "description": description,
                    "assets": {"links": links}}
         st, js = self.api("POST", "/releases", payload)
         if st in (200, 201):
             return js
+        if st == 409 and commit:
+            raise RuntimeError("GitLab release already exists. Verify it before retrying the mirror.")
         if st == 409:                                   # release exists (e.g. second run): update text + add links
             st, js = self.api("PUT", f"/releases/{urllib.parse.quote(tag, safe='')}", {"name": name, "description": description})
             if st != 200:
@@ -253,7 +256,7 @@ class GitHub:
     def download_url(self, tag, filename):
         return f"{self.web_base}/{self.repo}/releases/download/{urllib.parse.quote(tag, safe='')}/{urllib.parse.quote(filename, safe='')}"
 
-    def push_mirror(self, portable_dir):
+    def push_mirror(self, portable_dir, version=None, commit=None):
         """Pushes Portable_Release/ (main + tags) to GitHub without force-pushing and without writing tokens to .git/config."""
         if not os.path.isdir(os.path.join(portable_dir, ".git")):
             raise RuntimeError(f"Portable_Release git repo missing at {portable_dir}")
@@ -262,7 +265,13 @@ class GitHub:
         hdr_cfg = f"http.{self.web_base}/.extraheader=AUTHORIZATION: basic {b64}"
         env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_COUNT="1",
                    GIT_CONFIG_KEY_0=hdr_cfg.split("=", 1)[0], GIT_CONFIG_VALUE_0=hdr_cfg.split("=", 1)[1])
-        for ref_desc, ref_args in (("main", ["HEAD:refs/heads/main"]), ("tags", ["--tags"])):
+        refs = [("main", ["HEAD:refs/heads/main"]), ("tags", ["--tags"])]
+        if version:
+            if not re.fullmatch(r"v\d+\.\d+\.\d+", version) or not re.fullmatch(r"[a-f0-9]{40}", commit or ""):
+                raise ValueError("Invalid reviewed version or commit")
+            refs = [(version, ["--atomic", "--no-follow-tags", f"{commit}:refs/heads/main",
+                              f"{commit}:refs/tags/{version}"])]
+        for ref_desc, ref_args in refs:
             say(f"   > git push GitHub ({self.repo}, {ref_desc}) ...")
             p = subprocess.run(
                 ["git", "-C", portable_dir, "push", remote_url] + ref_args,
@@ -276,6 +285,10 @@ class GitHub:
         qtag = urllib.parse.quote(tag, safe="")
         st, js = self.api("GET", f"/releases/tags/{qtag}")
         if st == 200 and isinstance(js, dict) and js.get("id"):
+            if getattr(self, "immutable", False):
+                if js.get("draft") or js.get("prerelease") or js.get("tag_name") != tag:
+                    raise RuntimeError("Unexpected GitHub release state")
+                return js
             st2, js2 = self.api("PATCH", f"/releases/{js['id']}", {"name": name, "body": body, "prerelease": bool(prerelease)})
             if st2 != 200:
                 raise RuntimeError(f"GitHub release update failed (HTTP {st2}): {js2}")
@@ -294,14 +307,17 @@ class GitHub:
         name = os.path.basename(path)
         for existing in (rel_obj.get("assets") or []):
             if existing.get("name") == name and existing.get("id"):
+                if getattr(self, "immutable", False):
+                    if existing.get("state") != "uploaded" or existing.get("digest") != "sha256:" + sha256(path):
+                        raise RuntimeError(f"Existing GitHub asset {name} has no matching digest")
+                    return self.download_url(rel_obj["tag_name"], name)
                 self.api("DELETE", f"/releases/assets/{existing['id']}")
         ctype = "application/zip" if name.lower().endswith(".zip") else (
             "text/plain; charset=utf-8" if name.lower().endswith(".txt") else "application/octet-stream"
         )
         h = dict(self.h, **{"Content-Type": ctype})
         url = f"{self.upload_base}/repos/{self.repo}/releases/{rel_obj['id']}/assets?name={urllib.parse.quote(name, safe='')}"
-        with open(path, "rb") as f:
-            st, js = http("POST", url, h, f.read(), timeout=900)
+        st, js = http("POST", url, h, upload_bytes(self, path), timeout=900)
         if st not in (200, 201):
             raise RuntimeError(f"GitHub asset upload of {name} failed (HTTP {st}): {js}")
         return (js or {}).get("browser_download_url") or self.download_url(rel_obj.get("tag_name", ""), name)
@@ -325,9 +341,8 @@ class VirusTotal:
                 raise RuntimeError(f"VirusTotal upload URL failed (HTTP {st})")
             url = js["data"]
         bnd = uuid.uuid4().hex
-        with open(path, "rb") as f:
-            body = (f"--{bnd}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{os.path.basename(path)}\"\r\n"
-                    f"Content-Type: application/zip\r\n\r\n").encode() + f.read() + f"\r\n--{bnd}--\r\n".encode()
+        body = (f"--{bnd}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{os.path.basename(path)}\"\r\n"
+                    f"Content-Type: application/zip\r\n\r\n").encode() + upload_bytes(self, path) + f"\r\n--{bnd}--\r\n".encode()
         st, js = http("POST", url, dict(self.h, **{"Content-Type": f"multipart/form-data; boundary={bnd}"}), body, timeout=900)
         if st != 200:
             raise RuntimeError(f"VirusTotal upload failed (HTTP {st}): {js}")
@@ -384,6 +399,15 @@ def release_description(notes, download_url, zip_name, sums, vt_line):
     if missing:
         text = text.rstrip() + "\n\n### Download & checksums\n" + "\n".join(missing) + "\n"
     return text
+
+
+def upload_bytes(service, path):
+    with open(path, "rb") as f:
+        data = f.read()
+    approved = getattr(service, "approved", None)
+    if approved is not None and hashlib.sha256(data).hexdigest() != approved.get(os.path.basename(path)):
+        raise ValueError("File changed before upload")
+    return data
 
 
 def sha256(path):
@@ -495,18 +519,60 @@ def scan(vt, path):
         return None
     bad = int(stats.get("malicious", 0)) + int(stats.get("suspicious", 0))
     total = sum(int(v) for k, v in stats.items() if k in ("malicious", "suspicious", "undetected", "harmless"))
+    if total < 1:
+        say("[!] No completed engine verdicts.")
+        return None
     say(f"   {os.path.basename(path)}: {bad} of {total} engines flag it.")
     return bad, total
 
 
-def publish_github(gh, ver, product, notes, zip_path, sums_path, vt_line):
+STUDIO = "spawnitems-group/arkserver-studio"
+
+
+def studio_modules():
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    from pkg.make_zip import verify_candidate
+    from tools.publish_files import source_digest
+    return verify_candidate, source_digest
+
+
+def reviewed_commit():
+    return subprocess.check_output(
+        ["git", "-C", os.path.join(ROOT, "Portable_Release"), "rev-parse", "--verify", "HEAD"],
+        text=True, timeout=30).strip()
+
+
+def verify_published(gl, cfg, ver, paths):
+    """Only mirror the exact GitLab release, even on a manual retry."""
+    commit = reviewed_commit()
+    for endpoint in ("/releases/", "/repository/tags/"):
+        status, data = gl.api("GET", endpoint + urllib.parse.quote(ver, safe=""))
+        if status != 200 or (data.get("commit") or {}).get("id") != commit:
+            raise RuntimeError("GitLab tag, release and local commit must match")
+    base = f"{GITLAB}/{cfg['project']}/-/releases/{ver}/downloads/"
+    approved = {}
+    for path in paths:
+        with urllib.request.urlopen(base + os.path.basename(path), timeout=120) as response:
+            data = response.read(os.path.getsize(path) + 1)
+            approved[os.path.basename(path)] = hashlib.sha256(data).hexdigest()
+            if data != Path(path).read_bytes():
+                raise RuntimeError("GitLab and local release files differ")
+    gl.approved = approved
+    return commit
+
+
+def publish_github(gh, ver, product, notes, zip_path, sums_path, vt_line, commit=None):
     """Pushes Portable_Release/ to GitHub and creates/updates the GitHub Release with ZIP + SHA256SUMS assets."""
     portable = os.path.join(ROOT, "Portable_Release")
-    gh.push_mirror(portable)
+    if commit:
+        gh.immutable = True
+        gh.push_mirror(portable, ver, commit)
+    else:
+        gh.push_mirror(portable)
     zip_name = os.path.basename(zip_path)
     gh_dl = gh.download_url(ver, zip_name)
-    with open(sums_path, encoding="utf-8", errors="replace") as f:
-        sums = f.read()
+    sums = upload_bytes(gh, sums_path).decode("utf-8", errors="replace")
     gh_desc = release_description(notes, gh_dl, zip_name, sums, vt_line)
     prerelease = bool(re.search(r"-(alpha|beta|rc)\b", ver, re.I))
     rel = gh.release(ver, f"{product} {ver}", gh_desc, prerelease=prerelease)
@@ -524,6 +590,13 @@ def main(argv=None):
     ap.add_argument("--skip-build", action="store_true", help="use the exes that are already built")
     ap.add_argument("--github-sync", action="store_true", help="mirror Portable_Release/ + current release assets to GitHub only")
     args = ap.parse_args(argv)
+    studio = cfg["project"] == STUDIO
+    if sum((args.setup, args.dry_run, args.github_sync, args.skip_build)) > 1:
+        say("[X] Choose only one release mode.")
+        return 1
+    if studio and (args.skip_build or not cfg.get("require_scan") or not cfg.get("publish_after_scan")):
+        say("[X] Studio requires a fresh build and a completed scan before publishing.")
+        return 1
 
     ver = app_version(cfg=cfg)
     say("=" * 72 + f"\n {product} {ver} - one-click release\n" + "=" * 72)
@@ -549,16 +622,26 @@ def main(argv=None):
         portable = os.path.join(ROOT, "Portable_Release")
         say(f"\n[GitHub Sync] Pushing source + tags to {gh.web_base}/{gh.repo} ...")
         try:
+            commit = None
+            if studio:
+                gl = GitLab(keys["gitlab"], project=cfg["project"], package=cfg["package"])
+                commit = verify_published(gl, cfg, ver, (zip_path, sums_path))
+                gh.approved = gl.approved
+                raw = subprocess.check_output(["git", "-C", portable, "show", commit + ":" + fill(cfg["notes"], ver)])
+                if raw.replace(b"\r\n", b"\n") != Path(notes_path).read_bytes().replace(b"\r\n", b"\n"):
+                    raise RuntimeError("Release notes do not match the reviewed commit")
             if os.path.exists(zip_path) and os.path.exists(sums_path) and os.path.exists(notes_path):
-                with open(notes_path, encoding="utf-8") as f:
-                    notes = f.read()
-                vt_parts = [f"[VirusTotal scan]({VirusTotal.gui_link(sha256(zip_path))})"]
+                notes = raw.decode("utf-8") if studio else Path(notes_path).read_text(encoding="utf-8")
+                checksum = gh.approved[os.path.basename(zip_path)] if studio else sha256(zip_path)
+                vt_parts = [f"[VirusTotal scan]({VirusTotal.gui_link(checksum)})"]
                 for x in cfg.get("vt_extra", []):
                     xp = os.path.join(ROOT, x)
                     if os.path.exists(xp):
                         vt_parts.append(f"[VirusTotal: {os.path.basename(xp)}]({VirusTotal.gui_link(sha256(xp))})")
-                gh_page = publish_github(gh, ver, product, notes, zip_path, sums_path, " · ".join(vt_parts))
+                gh_page = publish_github(gh, ver, product, notes, zip_path, sums_path, " · ".join(vt_parts), commit)
                 say("\n" + "=" * 72 + f"\n GITHUB DONE: {gh_page}\n" + "=" * 72)
+            elif studio:
+                raise RuntimeError("Incomplete local release")
             else:
                 gh.push_mirror(portable)
                 say(f"\n[OK] Source & tags mirrored to {gh.web_base}/{gh.repo} (no local ZIP/notes for {ver} found – skipped release assets).")
@@ -598,6 +681,9 @@ def main(argv=None):
             say("[X] Build failed (see above) - nothing was published."); return False
         return True
 
+    if studio:
+        verify_candidate, source_digest = studio_modules()
+        reviewed = source_digest()
     do_build = not args.dry_run and not args.skip_build and bool(cfg.get("build"))
     if cfg.get("build_before_tests") and do_build:     # the tests also run the freshly built native exes
         if not (build(2) and tests(3)):
@@ -610,24 +696,51 @@ def main(argv=None):
         if do_build and not build(3):
             return 1
 
-    say(f"\n[4/7] Source upload + ZIP ({cfg['publish'][0]}, no force-push) ...")
+    # Studio builds its ZIP during the build step. Other projects may still
+    # produce theirs as part of the publish script.
+    after_scan = cfg.get("publish_after_scan", False)
+    say("\n[4/7] Verifying release files ..." if after_scan else
+        f"\n[4/7] Source upload + ZIP ({cfg['publish'][0]}, no force-push) ...")
     env = dict(os.environ, SWEETSPOT_AUTO="1", GIT_TERMINAL_PROMPT="0")
-    if cfg.get("project") == "spawnitems-group/arkserver-studio":
+    if studio:
+        env["ARKSTUDIO_APPROVED_SOURCE"] = reviewed
         auth = base64.b64encode(("oauth2:" + keys["gitlab"]).encode()).decode()
         env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://gitlab.com/.extraheader",
                    GIT_CONFIG_VALUE_0="Authorization: Basic " + auth)
-    if run(["cmd", "/c"] + [fill(c, ver) for c in cfg["publish"]], env=env) != 0:
-        say(f"[X] {cfg['publish'][0]} stopped (see above) - no release was created."); return 1
+    def publish_source():
+        if run(["cmd", "/c"] + [fill(c, ver) for c in cfg["publish"]], env=env) != 0:
+            say(f"[X] {cfg['publish'][0]} stopped (see above) - no release was created.")
+            return False
+        return True
+
+    if not after_scan and not publish_source():
+        return 1
     zip_name, sums_name = os.path.basename(zip_path), os.path.basename(sums_path)
     if not (os.path.exists(zip_path) and os.path.exists(sums_path)):
         say(f"[X] {zip_name} or {sums_name} is missing - no release was created."); return 1
 
+    def release_bytes():
+        return sha256(zip_path), sha256(sums_path)
+
+    approved = release_bytes()
+    if studio and (reviewed != source_digest() or verify_candidate(zip_path, sums_path) != approved):
+        say("[X] Release files or approved sources changed after testing.")
+        return 1
+    if studio:
+        vt.approved = gl.approved = {zip_name: approved[0], sums_name: approved[1]}
+        status, _ = gl.api("GET", "/repository/tags/" + urllib.parse.quote(ver, safe=""))
+        if status != 404:
+            say("[X] Unexpected GitLab tag or tag lookup error. Check before publishing.")
+            return 1
     say("\n[5/7] VirusTotal scan (takes a few minutes) ...")
     parts = []
     for path in [zip_path] + [os.path.join(ROOT, x) for x in cfg.get("vt_extra", [])]:
         if not os.path.exists(path):
+            if path == zip_path:
+                say("[X] Release ZIP missing before scan.")
+                return 1
             continue
-        link = vt.gui_link(sha256(path))
+        link = vt.gui_link(approved[0] if path == zip_path else sha256(path))
         res = scan(vt, path)
         name = "VirusTotal scan" if path == zip_path else f"VirusTotal: {os.path.basename(path)}"
         if res is None:
@@ -644,22 +757,41 @@ def main(argv=None):
             return 1
         line = f"[{name}]({link}) – {bad} / {total} engines flag it"
         if bad:
-            line += " (new unsigned tools often get a heuristic hit; reported as false positive)"
+            line += " (unsigned build, review the scan details before installing)"
             say("[!] Please report the detection as a false positive (exe + SHA-256), e.g. https://forums.malwarebytes.com")
         parts.append(line)
     vt_line = " · ".join(parts)
 
+    if approved != release_bytes():
+        say("[X] Release files changed during the scan.")
+        return 1
+    if after_scan:
+        say("[6/7] Publishing reviewed source without force-push ...")
+        env["ARKSTUDIO_APPROVED_ZIP"] = approved[0]
+        if not publish_source():
+            return 1
+        if approved != release_bytes():
+            say("[X] Release files changed after the scan.")
+            return 1
     say("\n[6/7] GitLab release ...")
+    if studio:
+        status, _ = gl.api("GET", "/repository/tags/" + urllib.parse.quote(ver, safe=""))
+        if status != 404:
+            say("[X] Version tag changed before release.")
+            return 1
     url_zip = gl.upload_package(ver, zip_path)
     url_sums = gl.upload_package(ver, sums_path)
-    with open(notes_path, encoding="utf-8") as f:
-        notes = f.read()
-    with open(sums_path, encoding="utf-8", errors="replace") as f:
-        sums = f.read()
+    if studio:
+        notes = subprocess.check_output(["git", "-C", os.path.join(ROOT, "Portable_Release"),
+                                         "show", reviewed_commit() + ":" + fill(cfg["notes"], ver)]).decode("utf-8")
+    else:
+        notes = Path(notes_path).read_text(encoding="utf-8")
+    sums = upload_bytes(gl, sums_path).decode("utf-8", errors="replace")
     desc = release_description(notes, url_zip, zip_name, sums, vt_line)
     links = [{"name": zip_name, "url": url_zip, "link_type": "package", "direct_asset_path": "/" + zip_name},
              {"name": sums_name, "url": url_sums, "link_type": "other", "direct_asset_path": "/" + sums_name}]
-    gl.release(ver, f"{product} {ver}", desc, links)
+    commit = reviewed_commit() if studio else None
+    gl.release(ver, f"{product} {ver}", desc, links, commit)
     page = f"{GITLAB}/{cfg['project']}/-/releases/{urllib.parse.quote(ver)}"
 
     gh_page = None
@@ -667,7 +799,11 @@ def main(argv=None):
         say(f"\n[7/7] GitHub mirror + release ({cfg['github_repo']}) ...")
         try:
             gh = GitHub(keys["github"], cfg["github_repo"])
-            gh_page = publish_github(gh, ver, product, notes, zip_path, sums_path, vt_line)
+            if studio and verify_published(gl, cfg, ver, (zip_path, sums_path)) != commit:
+                raise RuntimeError("Reviewed commit changed during publish")
+            if studio:
+                gh.approved = gl.approved
+            gh_page = publish_github(gh, ver, product, notes, zip_path, sums_path, vt_line, commit)
         except Exception as e:
             say(f"[!] GitHub mirror failed ({e}). GitLab release is live; retry GitHub with: Release_OneClick.bat --github-sync")
             return 1

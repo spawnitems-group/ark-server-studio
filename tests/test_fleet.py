@@ -82,7 +82,10 @@ class WindowsCredentials(unittest.TestCase):
         self.node.host(True, "127.0.0.1", free_port())
         stored = self.node.path.read_bytes()
         self.assertNotIn(self.node.cfg["instance"].encode(), stored)
-        self.assertEqual(json.loads(f._dpapi(stored, decrypt=True)), self.node.cfg)
+        record = json.loads(f._dpapi(stored, decrypt=True))
+        self.assertEqual(record, {"schema": 2, "payload": self.node.cfg})
+        self.assertNotIn("clients", record)
+        self.assertNotIn("sim", record)
 
 
 @unittest.skipUnless(getattr(ssl, "HAS_PSK", False), "requires Python 3.13+ and TLS-PSK")
@@ -126,6 +129,153 @@ class FleetTests(unittest.TestCase):
 
     def action(self, name):
         return {"action": name, "server_id": self.sid, "confirm": True}
+
+    @unittest.skipUnless(os.name == "nt", "Windows user storage")
+    def test_legacy_migration_and_unknown_schema_fail_closed(self):
+        self.a.stop()
+        original = {**self.a.cfg, "enabled": False}
+        self.a.path.write_bytes(f._dpapi(json.dumps(original).encode()))
+        new = self.node("agent")
+        self.assertFalse(new.storage_error)
+        self.assertEqual(new.cfg, original)
+        new._commit(enabled=False)
+        saved = json.loads(f._dpapi(new.path.read_bytes(), decrypt=True))
+        self.assertNotIn("sim", saved)  # 2.1 requires this field at the top level
+        self.assertEqual(saved["payload"], original)
+        self.assertEqual(self.node("agent").cfg, original)
+        saved["schema"] = 999
+        self.a.path.write_bytes(f._dpapi(json.dumps(saved).encode()))
+        unknown = self.node("agent")
+        self.assertTrue(unknown.storage_error)
+        self.assertFalse(unknown.cfg["enabled"])
+
+    def test_local_store_failure_aborts_pending_host_grant(self):
+        code = self.a.invite("control")["code"]
+        with patch.object(self.b, "_commit", side_effect=f._error("storage", 503)), self.assertRaises(ApiError):
+            self.b.pair("Server A", "PC B", code)
+        self.assertEqual(self.b.describe()["peers"], [])
+        self.assertEqual(self.a.describe()["host"]["clients"], [])
+        self.assertIsNone(self.a.invitation)
+        with self.assertRaises(ApiError):
+            self.b.pair("Server A", "PC B", code)
+
+    def test_host_commit_failure_rolls_back_client(self):
+        code = self.a.invite("read")["code"]
+        with patch.object(self.a, "_commit", side_effect=f._error("storage", 503)), self.assertRaises(ApiError):
+            self.b.pair("Server A", "B", code)
+        self.assertFalse(self.b.cfg["peers"])
+        self.assertFalse(self.a.cfg["clients"])
+
+    def test_pending_grant_cannot_read_or_operate_and_expires(self):
+        code = self.a.invite("control")["code"]
+        _, host, port, role, identity, key = code.split("|")
+        sender = {"id": identity, "address": host, "port": int(port), "secret": key}
+        pending = f._rpc(sender, {"op": "prepare", "name": "B", "role": role, "instance": self.b.cfg["instance"]})
+        peer = {**sender, **pending}
+        with self.assertRaises(ApiError):
+            f._rpc(peer, {"op": "status"})
+        with self.assertRaises(ApiError):
+            f._rpc(peer, {"op": "action", "nonce": secrets.token_hex(16),
+                          **self.action("start"), "countdown_min": 0})
+        self.assertFalse(self.e.manager.calls)
+        self.a.invitation["deadline"] = time.monotonic() - 1
+        with self.assertRaises(ApiError):
+            f._rpc(peer, {"op": "activate"})
+        self.assertFalse(self.a.cfg["clients"])
+
+    def test_lost_activation_response_recovers_by_read_only_status(self):
+        rpc = f._rpc
+        ops = []
+
+        def lost(peer, payload):
+            ops.append(payload["op"])
+            response = rpc(peer, payload)
+            if payload["op"] == "activate":
+                raise f._error("timeout", 504)
+            return response
+
+        with patch.object(f, "_rpc", side_effect=lost):
+            ident = self.pair("read")
+        self.assertIn(ident, self.a.cfg["clients"])
+        self.assertEqual(ops, ["prepare", "activate", "status"])
+
+    def test_new_servers_are_private_and_restrictions_cannot_expand(self):
+        from app import config_store as cs
+        scope = {"servers": [self.sid], "actions": ["backup"], "hours": 1}
+        self.b.pair("A", "B", self.a.invite("control", scope)["code"])
+        ident = self.b.describe()["peers"][0]["id"]
+        other = cs.new_server("Private", "ScorchedEarth_WP", self.e.iid, 7787, 27028)
+        self.e.store.update(lambda cfg: cfg["servers"].append(other))
+        status = self.b.query(ident)
+        self.assertEqual([s["id"] for s in status["servers"]], [self.sid])
+        self.assertEqual(status["servers"][0]["allowed_actions"], ["backup"])
+        with self.assertRaises(ApiError):
+            self.b.query(ident, {**self.action("backup"), "server_id": other["id"]})
+        with self.assertRaises(ApiError):
+            self.b.query(ident, self.action("start"))
+        with self.assertRaises(ApiError):
+            self.a.restrict(ident, {**scope, "actions": ["start"]})
+        with self.assertRaises(ApiError):
+            self.a.restrict(ident, {**scope, "servers": [self.sid, other["id"]]})
+        before = self.a.cfg["clients"][ident]["scope"]["expires"]
+        self.a.restrict(ident, {**scope, "actions": [], "hours": 0})
+        self.assertEqual(self.a.cfg["clients"][ident]["scope"]["expires"], before)
+        self.assertEqual(self.b.query(ident)["servers"][0]["allowed_actions"], [])
+        with self.assertRaises(ApiError):
+            self.b.query(ident, self.action("backup"))
+        self.a.cfg["clients"][ident]["scope"]["expires"] = int(time.time()) - 1
+        self.assertTrue(self.a.describe()["host"]["clients"][0]["expired"])
+        with self.assertRaises(ApiError):
+            self.b.query(ident)
+        self.assertFalse(self.e.manager.calls)
+
+    def test_pending_peer_is_hidden_and_cannot_be_forgotten(self):
+        rpc = f._rpc
+
+        def check(peer, body):
+            if body["op"] == "activate":
+                self.assertEqual(self.b.describe()["peers"], [])
+                with self.assertRaises(ApiError):
+                    self.b.remove("peers", peer["id"])
+                with self.assertRaises(ApiError):
+                    self.b.query(peer["id"])
+                self.assertTrue(self.a.describe()["host"]["pairing"])
+            return rpc(peer, body)
+
+        with patch.object(f, "_rpc", side_effect=check):
+            ident = self.pair()
+        self.assertIn(ident, self.b.cfg["peers"])
+        self.assertFalse(self.a.describe()["host"]["pairing"])
+
+    def test_revocation_enforced_even_when_disk_is_full(self):
+        ident = self.pair()
+        with patch.object(self.a, "_commit", side_effect=f._error("storage", 503)):
+            with self.assertRaises(ApiError) as err:
+                self.a.restrict(ident, {"servers": [self.sid], "actions": [], "hours": 0})
+            self.assertEqual(err.exception.code, "fleet_unsaved")
+            self.assertTrue(self.a.describe()["host"]["unsaved"])
+            with self.assertRaises(ApiError):
+                self.b.query(ident, self.action("start"))
+            with self.assertRaises(ApiError):
+                self.a.remove("clients", ident)
+            with self.assertRaises(ApiError):
+                self.b.query(ident)
+            with self.assertRaises(ApiError):
+                self.a.host(False)
+            self.assertFalse(self.a.describe()["host"]["enabled"])
+        with patch.object(services, "fleet", self.a):
+            f.fleet_retry(None)
+        self.assertFalse(self.a.describe()["host"]["unsaved"])
+        self.assertFalse(self.a.cfg["clients"])
+
+    def test_scope_must_be_explicit_valid_and_match_role(self):
+        scope = {"servers": [self.sid], "actions": ["backup"], "hours": 1}
+        for changes in ({"servers": []}, {"servers": ["missing"]}, {"hours": True}, {"actions": ["rcon"]},
+                        {"actions": ["start", "start"]}, {"actions": []}, {"extra": True}):
+            with self.assertRaises(ApiError):
+                self.a.invite("control", {**scope, **changes})
+        with self.assertRaises(ApiError):
+            self.a.invite("read", scope)
 
     def test_actual_status_control_and_revoke(self):
         ident = self.pair()

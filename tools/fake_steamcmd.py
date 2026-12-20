@@ -28,14 +28,19 @@ import sys
 import time
 from pathlib import Path
 
+if __name__ == "__main__" and not getattr(sys, "frozen", False):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import sim_guard  # noqa: E402
+
 APPID = "2430930"
 DEFAULT_BUILD = "27369476"
 TOTAL = 11_380_000_000
 
 
 def out(line: str, end: str = "\n") -> None:
-    sys.stdout.write(line + end)
-    sys.stdout.flush()
+    if sys.stdout is not None:
+        sys.stdout.write(line + end)
+        sys.stdout.flush()
 
 
 def read(p: Path, default: str = "") -> str:
@@ -72,6 +77,7 @@ def installed_build(install_dir: Path):
 
 
 def app_update(install_dir: Path, state: Path, validate: bool) -> int:
+    sim_guard.check_install(install_dir, True, claim=True)
     latest = read(state / "latest_buildid", DEFAULT_BUILD)
     fail = read(state / "fail_next")
     if fail:
@@ -108,9 +114,11 @@ def app_update(install_dir: Path, state: Path, validate: bool) -> int:
             out(f" Update state (0x5) verifying install, progress: {i * 33.3:.2f} ({i * TOTAL // 3} / {TOTAL})")
             time.sleep(secs * 0.1 / 4)
     out(f" Update state (0x101) committing, progress: 100.00 ({total} / {total})")
+    sim_guard.check_install(install_dir, True)
     exe.parent.mkdir(parents=True, exist_ok=True)
     if not exe.exists():
-        exe.write_bytes(b"MZ fake ArkAscendedServer.exe placeholder (simulation)\n")
+        with exe.open("xb") as stream:
+            stream.write(sim_guard.FAKE_EXE)
     (install_dir / "ShooterGame" / "Content").mkdir(parents=True, exist_ok=True)
     sa = install_dir / "steamapps"
     sa.mkdir(parents=True, exist_ok=True)
@@ -140,6 +148,10 @@ def main(argv=None) -> int:
             state = Path(a.split("=", 1)[1]).resolve()
         else:
             rest.append(a)
+    sim_guard.check_steam(state)
+    for i, arg in enumerate(rest[:-1]):
+        if arg == "+force_install_dir":
+            sim_guard.check_install(Path(rest[i + 1]).absolute(), True)
     state.mkdir(parents=True, exist_ok=True)
     out("Redirecting stderr to 'logs\\stderr.txt'")
     if not (state / "selfupdated").exists():
@@ -174,8 +186,7 @@ def main(argv=None) -> int:
             if install_dir is None:
                 out("ERROR! Failed to install app '2430930' (Missing configuration)")
                 return 8
-            install_dir.mkdir(parents=True, exist_ok=True)
-            rc = app_update(install_dir.resolve(), state, validate)
+            rc = app_update(install_dir.absolute(), state, validate)
             if rc:
                 return rc
             i += 2
@@ -192,4 +203,7 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except sim_guard.ModeError:
+        sys.exit(8)

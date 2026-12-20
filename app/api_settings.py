@@ -7,15 +7,36 @@ from __future__ import annotations
 
 import copy
 import logging
+from functools import wraps
 from typing import Optional
 
-from . import services
+from pathlib import Path
+
+from . import ini_merge, services, ue_ini
+from .catalog import MAX_RAW_INI
 from .web.router import ApiError, Request, Response, body, route
 
 _log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------------------------- helpers
+def _settings_write(fn):
+    @wraps(fn)
+    def protected(req):
+        from .manager import ManagerError
+        guard = getattr(services.manager, "settings_guard", None)
+        if not callable(guard):
+            return fn(req)
+        try:
+            with guard(req.params["sid"]):
+                return fn(req)
+        except ManagerError as exc:
+            raise ApiError(exc.status, exc.code, exc.key, exc.message, **exc.params) from None
+        except KeyError:
+            raise ApiError(404, "server_not_found", "settings.error.server_not_found") from None
+    return protected
+
+
 def _cat():
     return services.require("catalog")
 
@@ -68,21 +89,28 @@ def _validation_error(errors: dict) -> ApiError:
                     errors={k: v["text"] for k, v in errors.items()}, error_details=errors)
 
 
-def _persist(install_id: str, new_settings: Optional[dict], overrides: Optional[dict[str, dict]]) -> dict:
+def _persist(install_id: str, new_settings: Optional[dict], overrides: Optional[dict[str, dict]],
+             *, expected_install=None) -> dict:
     """Store install.settings and server.overrides atomically. -> new cfg."""
     from .config_store import ConfigError  # local import: tests may stub the store
 
     def fn(cfg):
+        if expected_install is not None and expected_install not in cfg.get("installs", []):
+            raise ue_ini.IniChanged()
         for i in cfg.get("installs", []):
             if i.get("id") == install_id and new_settings is not None:
                 i["settings"] = copy.deepcopy(new_settings)
         for s in cfg.get("servers", []):
             if overrides and s.get("id") in overrides:
+                if s.get("install_id") != install_id:
+                    raise ue_ini.IniChanged()
                 s["overrides"] = copy.deepcopy(overrides[s["id"]])
         return cfg
 
     try:
         return _store().update(fn, changed=["installs", "servers"])
+    except ue_ini.IniChanged:
+        raise ApiError(409, "ini_changed", "settings.error.ini_changed") from None
     except ConfigError as e:
         raise ApiError(400, "invalid_config", "settings.error.save_failed", str(e), reason="; ".join(e.errors))
     except OSError as e:
@@ -246,6 +274,7 @@ def preview_settings(req: Request):
 
 
 @route("PUT", "/api/servers/{sid}/settings")
+@_settings_write
 def put_settings(req: Request):
     cat = _cat()
     lang = _lang(req)
@@ -259,12 +288,12 @@ def put_settings(req: Request):
     changes = cat.diff(install, server, new_s, new_ov, lang)
     if not changes:
         return {"saved": False, "changes": [], "restart_required": False, "warnings": [], "written": False}
-    cat.history_push(install, servers, "user")
-    cfg2 = _persist(install["id"], new_s, {server["id"]: new_ov})
+    undo_ts = cat.history_push(install, servers, "user")
+    cfg2 = _persist(install["id"], new_s, {server["id"]: new_ov}, expected_install=install)
     res = _apply_to_ini(cfg2, install["id"], lang)
     eff = cat.effective(dict(install, settings=new_s), dict(server, overrides=new_ov))
     warnings = res["warnings"] + cat.dependency_warnings(eff, {c["id"] for c in changes}, lang)
-    return {"saved": True, "changes": changes, "restart_required": bool(res.get("running")),
+    return {"saved": True, "undo_ts": undo_ts, "changes": changes, "restart_required": bool(res.get("running")),
             "written": res["written"], "warnings": warnings}
 
 
@@ -276,6 +305,7 @@ def get_history(req: Request):
 
 
 @route("POST", "/api/servers/{sid}/settings/undo")
+@_settings_write
 def post_undo(req: Request):
     cat = _cat()
     lang = _lang(req)
@@ -287,15 +317,22 @@ def post_undo(req: Request):
         if not isinstance(index, int) or isinstance(index, bool):
             raise ApiError(400, "bad_index", "settings.error.unknown_version", "index must be an integer")
         # API index is the stored index (history_list returns it)
-    snap = cat.history_pop(install["id"], index)
+    if index is None:
+        index = len(entries) - 1
+    snap = entries[index] if 0 <= index < len(entries) else None
     if snap is None:
         raise ApiError(409 if not entries else 404, "no_history", "settings.error.no_history", "Nothing to undo")
     member_ids = {s["id"] for s in _install_servers(install, servers)}
     ov = {k: v for k, v in (snap.get("overrides") or {}).items() if k in member_ids}
-    for sid in member_ids - set(ov):
-        ov[sid] = {}
     before_server = server
-    cfg2 = _persist(install["id"], snap.get("settings") or {}, ov)
+    if data.get("ts") is not None and data["ts"] != snap.get("ts"):
+        raise ApiError(409, "history_changed", "settings.error.unknown_version")
+    cfg2 = _persist(install["id"], snap.get("settings") or {}, ov, expected_install=install)
+    try:
+        # Only consume the snapshot after the Store has accepted the change.
+        cat.history_pop(install["id"], index, expected=entries)
+    except OSError:
+        _log.warning("Settings restored but could not trim undo history")
     new_install = next(i for i in cfg2["installs"] if i["id"] == install["id"])
     new_server = next(s for s in cfg2["servers"] if s["id"] == server["id"])
     changes = cat.diff(install, before_server, new_install.get("settings") or {}, new_server.get("overrides") or {}, lang)
@@ -305,6 +342,7 @@ def post_undo(req: Request):
 
 
 @route("POST", "/api/servers/{sid}/settings/import-ini")
+@_settings_write
 def post_import_ini(req: Request):
     """Take over catalog values found in the INI files that the manager does not know yet."""
     cat = _cat()
@@ -323,13 +361,14 @@ def post_import_ini(req: Request):
     cur, _ = cat.clean_settings(install.get("settings") or {})
     cur.update(foreign)
     cat.history_push(install, servers, "import")
-    _persist(install["id"], cat.sparse(cur), None)
+    _persist(install["id"], cat.sparse(cur), None, expected_install=install)
     cat.mark_imported(install["id"], foreign)
     return {"imported": sorted(foreign), "count": len(foreign),
             "warnings": [cat_msg("settings.warn.imported", lang, count=len(foreign))]}
 
 
 @route("POST", "/api/servers/{sid}/preset")
+@_settings_write
 def post_preset(req: Request):
     cat = _cat()
     lang = _lang(req)
@@ -357,7 +396,7 @@ def post_preset(req: Request):
         return {"saved": False, "changes": [], "preset": p["id"], "warnings": [], "written": False,
                 "restart_required": False}
     cat.history_push(install, servers, "preset", {"preset": pname})
-    cfg2 = _persist(install["id"], pv["settings"], None)
+    cfg2 = _persist(install["id"], pv["settings"], None, expected_install=install)
     res = _apply_to_ini(cfg2, install["id"], lang)
     return {"saved": True, "preset": p["id"], "mode": "replace" if replace else "merge", "changes": pv["changes"],
             "written": res["written"], "restart_required": bool(res.get("running")),
@@ -385,10 +424,12 @@ def get_raw_ini(req: Request):
     running = cat.install_running(install["id"], servers)
     info["running"] = bool(running)
     info["editable"] = not running or not install.get("raw_ini_guard", True)
+    info["target"] = ini_merge.target(install, which)
     return info
 
 
 @route("PUT", "/api/servers/{sid}/ini/{file}")
+@_settings_write
 def put_raw_ini(req: Request):
     cat = _cat()
     lang = _lang(req)
@@ -398,22 +439,56 @@ def put_raw_ini(req: Request):
     running = cat.install_running(install["id"], servers)
     if running and install.get("raw_ini_guard", True):
         raise ApiError(409, "ini_running", "settings.error.ini_running", "Stop the server first", servers=running)
-    text = data["text"]
-    v = cat.validate_raw(text, which, lang)
-    if not v["ok"] and data.get("force") is not True:
-        raise ApiError(400, "ini_invalid", "settings.error.ini_invalid", "INI has errors",
-                       errors=v["errors"], warnings=v["warnings"])
-    if data.get("dry_run"):
-        return {"ok": v["ok"], "errors": v["errors"], "warnings": v["warnings"], "values": v["values"]}
-    cat.history_push(install, servers, "raw_ini", {"file": "GameUserSettings.ini" if which == "gus" else "Game.ini"})
     try:
-        res = cat.write_raw(install, which, text)
-    except OSError as e:
-        raise ApiError(500, "save_failed", "settings.error.save_failed", str(e), reason=str(e))
-    new_settings = cat.merge_raw_values(install, which, res["values"])
-    _persist(install["id"], new_settings, None)
+        with cat._install_lock(install["id"]):
+            if "target" in data and data["target"] != ini_merge.target(install, which):
+                raise ApiError(409, "ini_target", "settings.error.ini_target")
+            path = Path(cat.ini_paths(install)[which])
+            previous = path.read_bytes() if path.exists() else None
+            revision = ini_merge.revision(install, which, previous)
+            if data.get("revision") is not None and data["revision"] != revision:
+                raise ue_ini.IniChanged()
+            text = data["text"]
+            plan = {}
+            if "base" in data:
+                selections = data.get("choices") or {}
+                if (not isinstance(selections, dict) or len(selections) > 64 or
+                        (selections or not data.get("dry_run")) and not data.get("revision")):
+                    raise ue_ini.IniChanged()
+                current = ue_ini.decode_bytes(previous or b"")[0]
+                for raw in (data["base"], text, current):
+                    if (not isinstance(raw, str) or "\x00" in raw or "\ufffd" in raw
+                            or len(raw.encode("utf-8", "replace")) > MAX_RAW_INI):
+                        raise ApiError(400, "ini_invalid", "settings.error.ini_invalid")
+                text, plan = ini_merge.merge(data["base"], text, current, selections)
+                if text is None:
+                    if data.get("dry_run"):
+                        return {"ok": False, "revision": revision, **plan}
+                    raise ue_ini.IniChanged()
+            v = cat.validate_raw(text, which, lang)
+            if not v["ok"] and data.get("force") is not True:
+                raise ApiError(400, "ini_invalid", "settings.error.ini_invalid", "INI has errors",
+                               errors=v["errors"], warnings=v["warnings"])
+            if v["ok"] and "base" in data:
+                try:
+                    cat.check_raw_merge(install, which, data["base"], data["text"], v["values"])
+                except ue_ini.IniChanged:
+                    raise ApiError(409, "ini_pending", "settings.error.ini_pending") from None
+            if data.get("dry_run"):
+                return {**v, "revision": revision, **plan}
+            cat.history_push(install, servers, "raw_ini", {"file": path.name})
+            res = cat.write_raw(install, which, text, expected=previous, base=data.get("base"),
+                                draft=data["text"] if "base" in data else None,
+                                commit=lambda values: _persist(install["id"], values, None,
+                                                               expected_install=install))
+    except ue_ini.IniChanged:
+        raise ApiError(409, "ini_changed", "settings.error.ini_changed") from None
+    except ue_ini.IniRollbackError:
+        raise ApiError(409, "ini_rollback", "settings.error.ini_rollback") from None
+    except OSError as exc:
+        raise ApiError(500, "save_failed", "settings.error.save_failed", reason=type(exc).__name__) from None
     return {"saved": True, "changed": res["changed"], "warnings": v["warnings"], "errors": v["errors"],
-            "imported": sorted(res["values"])}
+            "imported": res["imported"], **plan}
 
 
 @route("GET", "/api/servers/{sid}/ini/{file}/history")
@@ -437,7 +512,8 @@ def post_raw_restore(req: Request):
         raise ApiError(404, "unknown_version", "settings.error.unknown_version", "Unknown version")
     if data.get("apply") is not True:
         return old
-    req.json = {"text": old["text"], "force": data.get("force") is True, "lang": data.get("lang")}
+    req.json = {"text": old["text"], "force": data.get("force") is True, "lang": data.get("lang"),
+                "revision": data.get("revision"), "target": data.get("target", ini_merge.target(install, which))}
     out = put_raw_ini(req)
     out["version"] = old["version"]
     return out

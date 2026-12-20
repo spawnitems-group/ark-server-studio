@@ -24,7 +24,7 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from . import APP_ID
+from . import APP_ID, sim_guard
 
 _log = logging.getLogger(__name__)
 IS_WINDOWS = os.name == "nt"
@@ -122,14 +122,19 @@ def init_data_dir(explicit: Optional[str | os.PathLike] = None, sim: bool = Fals
     global _data_dir
     with _lock:
         cands = data_dir_candidates(explicit, sim)
-        if explicit and not _writable(cands[0]):
-            raise RuntimeError(f"Data directory is not writable: {cands[0]}")
         for c in cands:
+            # Validate mode before even the write probe, logs and single-instance lock.
+            if sim and c.resolve() in (user_data_root().resolve(), (source_root() / "userdata").resolve(),
+                                      (exe_dir() / "data").resolve()):
+                raise sim_guard.ModeError()
+            sim_guard.check_profile(c.absolute(), sim)
             if _writable(c):
                 _data_dir = c.resolve()
                 for sub in ("state", "logs", "backups", "crash_reports"):
                     (_data_dir / sub).mkdir(parents=True, exist_ok=True)
                 return _data_dir
+            if explicit:
+                raise RuntimeError(f"Data directory is not writable: {c}")
         raise RuntimeError(f"No writable data directory found: {cands}")
 
 

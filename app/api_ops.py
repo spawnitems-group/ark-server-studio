@@ -70,13 +70,41 @@ def verify_backup(req):
     return {"job": U.job_dict(job)}
 
 
+@route("GET", "/api/backups/{bid}/restore-preview")
+def preview_restore(req):
+    return _call(_svc("backups").restore_preview, req.params["bid"])
+
+
+@route("GET", "/api/backups/{bid}/players")
+def backup_players(req):
+    from . import backup_players
+    query = req.query or {}
+    return _call(backup_players.list_players, _svc("backups"), req.params["bid"],
+                 query.get("q", ""), _int(query.get("offset"), 0, 0, 1_000_000))
+
+
+@route("GET", "/api/backups/{bid}/players/{pid}/restore-preview")
+def preview_player_restore(req):
+    from . import backup_players
+    return _call(backup_players.preview, _svc("backups"), req.params["bid"], req.params["pid"])
+
+
+@route("POST", "/api/backups/{bid}/players/{pid}/restore")
+def restore_player(req):
+    from . import backup_players
+    b = req.json if isinstance(req.json, dict) else {}
+    job = _call(backup_players.schedule, _svc("backups"), req.params["bid"], req.params["pid"], b)
+    return {"job": U.job_dict(job)}
+
+
 @route("POST", "/api/backups/{bid}/restore")
 def restore_backup(req):
     b = req.json if isinstance(req.json, dict) else {}
     parts = b.get("parts")
     start_after = b.get("start_after") if isinstance(b.get("start_after"), bool) else None
     job = _call(_svc("backups").restore, req.params["bid"], stop=b.get("stop") is True,
-                countdown_min=_int(b.get("countdown_min"), 0, 0, 60), parts=parts, start_after=start_after)
+                countdown_min=_int(b.get("countdown_min"), 0, 0, 60), parts=parts, start_after=start_after,
+                preview_token=b.get("preview_token"))
     return {"job": U.job_dict(job)}
 
 
@@ -187,7 +215,8 @@ def doctor_fix(req):
 def mod_bisect(req):
     sid = req.params["sid"]
     _server(sid)
-    return {"job": U.job_dict(_call(_svc("doctor").bisect.run, sid))}
+    b = req.json if isinstance(req.json, dict) else {}
+    return _call(_svc("doctor").bisect.request, sid, b.get("confirm") is True, b.get("token"))
 
 
 # ----------------------------------------------------------------------------------------- diagnose

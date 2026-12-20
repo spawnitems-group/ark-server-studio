@@ -71,6 +71,14 @@ class TrialTests(unittest.TestCase):
             self.assertEqual(err.exception.status, 400)
         self.assertFalse(list(self.e.data.glob("trial-*")))
 
+    def test_manual_trial_rejects_changed_mod_set_after_review(self):
+        plan = self.request("GET")
+        self.e.server_update(passive_mods=["423456"])
+        with patch.object(trial, "_run_process") as launch:
+            result = self.request(payload={"confirm": True, "revision": plan["revision"]})
+            self.outcome(self.e.jobs.get(result["job"]["id"]), "failed", "trial.error.changed")
+            launch.assert_not_called()
+
     def test_simulator_proves_isolated_start_while_live(self):
         original = trial._run_process
         live = self.e.paths.save_dir / f"{MAP}.ark"

@@ -2,7 +2,7 @@
  "analyzer": {
   "crash_on_start_mods": {
    "explain": "It crashed {n} time(s) within the first minutes and uses {mods} mod(s). Mods are the most common cause after an ARK patch or a mod update.",
-   "fix": "Let the manager find the broken mod: it starts the server with half of the mods at a time until it knows the culprit, then disables only that mod.",
+   "fix": "Compare mod sets on isolated copies of your latest backup. Your live world stays untouched.",
    "title": "The server crashes while starting - possibly a mod"
   },
   "exit_unknown": {
@@ -69,20 +69,24 @@
   }
  },
  "bisect": {
-  "busy": "Another action is running for this server.",
-  "combination": "No single mod is broken - the crash comes from a combination of: {mods}.",
-  "found": "Found it: mod {mod} ({name}) makes the server crash. It was disabled.",
-  "no_mods": "This server has no active mods.",
-  "not_reproduced": "With all mods the server started fine this time - no broken mod found.",
+  "busy": "Another trial is already running.",
+  "combination": "Results suggest an interaction or an intermittent failure. Review {mods}. No mods were changed.",
+  "found": "Mod {mod} ({name}) failed twice in isolation. The remaining set started. All mods are still enabled.",
+  "no_mods": "No optional mods are active.",
+  "not_reproduced": "The copy started with all mods. The crash could not be reproduced.",
   "step": {
-   "finishing": "Disabling the broken mod and starting normally…",
-   "full": "Starting with all {n} mods to reproduce the crash…",
-   "half": "Test {i}: starting with {n} of the mods…",
+   "finishing": "Checking the result with a fresh copy…",
+   "full": "Reproducing the crash with all {n} mods…",
+   "half": "Trial {i} with {n} mods…",
    "stopping": "Stopping the test server…",
-   "vanilla": "Test 1: starting without mods…"
+   "vanilla": "Starting a copy with only the required map…"
   },
   "unsupported": "Your manager version cannot start with a custom mod list.",
-  "vanilla_fails": "The server crashes even without mods - the cause is not a mod. See the crash explanation."
+  "vanilla_fails": "The copy failed even without optional mods. Check the map, world and installation.",
+  "safe": "The copy started without optional mods. Your live world is unchanged.",
+  "confirm": "Start isolated trials of the backup from {created}? Each run uses a fresh copy of the game files, temporary disk space and RAM. The original server and mods stay unchanged.",
+  "backup": "Create a backup for this world before testing a copy.",
+  "changed": "The backup, map or mods changed. Review the trial again."
  },
  "doctor": {
   "build": {
@@ -142,7 +146,7 @@
    "disable_pc_only_mods": "Disable PC-only mods",
    "disable_plugin": "Show steps",
    "enable_rcon": "Repair RCON",
-   "find_broken_mod": "Find the broken mod",
+   "find_broken_mod": "Test mods in isolated copies",
    "fix_map_name": "Choose the map",
    "ini_remove_activemapmod": "Remove ActiveMapMod line",
    "install_amazon_certs": "Install Amazon Root CA 1",
@@ -160,16 +164,16 @@
    "reset_watchdog": "Resume watchdog",
    "resolve_port_conflict": "Pick free ports",
    "restart_server": "Restart server",
-   "restore_last_good_backup": "Restore last good backup",
+   "restore_last_good_backup": "Review a backup for recovery",
    "retry_steamcmd": "Retry update",
    "retry_with_render_fallback": "Show steps",
    "rewrite_launch_args": "Clean up launch options",
    "run_doctor_network": "Run network check",
    "run_doctor_visibility": "Run visibility check",
-   "safe_mode_start": "Start in safe mode",
+   "safe_mode_start": "Test a copy without optional mods",
    "set_nobattleye": "Turn BattlEye off",
    "start_server": "Start server",
-   "start_without_asaapi": "Start without plugins",
+   "start_without_asaapi": "Test a copy without plugins or optional mods",
    "sync_winlive_maxplayers": "Use this as player slots",
    "update_server": "Update now"
   },
@@ -180,10 +184,11 @@
   "listing": {
    "fail": "Your server does not appear in the list. Check the other red items first.",
    "off": "Only checked while the server is online.",
-   "ok": "Your server is in the official ARK server list.",
+   "ok": "Name, public address and port match in ARK’s Unofficial list. Verify joining separately.",
    "wait": "Not listed yet - new servers need 1-10 minutes after 'online'.",
    "search_open": "No match in the downloaded list. In Unofficial, turn on Show Player Servers, clear map filters and search by name.",
-   "search_locked": "No match in the downloaded list. In Unofficial, turn on Show Player Servers and Show Password Protected Servers. Search by name and enter the password in game."
+   "search_locked": "No match in the downloaded list. In Unofficial, turn on Show Player Servers and Show Password Protected Servers. Search by name and enter the password in game.",
+   "mismatch": "Another session name is listed at this address. Check the game port, name and pending restart."
   },
   "manual": {
    "crls": "Allow Windows to retrieve the Amazon M02 and M04 revocation lists. Check proxy and firewall access to crl.r2m02.amazontrust.com and crl.r2m04.amazontrust.com, then rerun Doctor.",
@@ -250,7 +255,7 @@
    "mods_disabled": "Disabled: {mods}. Restart the server to apply.",
    "needs_confirm": "Please confirm - this replaces the current world with the backup from {created}. The current world is saved first.",
    "no_good_backup": "No verified backup found.",
-   "no_mods_found": "No affected mods found - try 'Find the broken mod'.",
+   "no_mods_found": "No affected mods found. Try testing isolated copies.",
    "not_supported": "Your manager version cannot do this automatically.",
    "nothing": "Nothing to fix.",
    "ports_changed": "New ports: game UDP {game}, RCON TCP {rcon}. Update your router's port forwarding!",
@@ -479,7 +484,7 @@
    "restart_failed": "The automatic restart failed: {error}",
    "resumed": "Watchdog resumed.",
    "suspended": "The server crashed {n} times in {window} minutes. Automatic restarts are paused to protect your world. Check the crash explanation, then press 'Resume watchdog'.",
-   "suspended_mods": "The server keeps crashing while starting. A mod is the most likely cause - use 'Find the broken mod'."
+   "suspended_mods": "Repeated startup crashes. Try testing mods in a copy."
   }
  },
  "watchdog": {

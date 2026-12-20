@@ -1,6 +1,7 @@
 // Overview: "Is it running? Who's on? Is anything coming?" (10-ux §4.2, mockup dashboard)
+import {asFix, runFix} from '../doctor-actions.js';
 import {mountLiveLog} from '../live-log.js';
-import {guidePanel} from '../join.js';
+import {guidePanel, joinEvidence} from '../join.js';
 import {DAMAGE_SETTING_ID} from '../brand.js';
 
 export const meta = {id: 'dashboard', scope: 'server', group: 'top', icon: 'dashboard', titleKey: 'nav.dashboard', order: 0};
@@ -33,7 +34,7 @@ export function mount(el, ctx) {
   const liveLog = mountLiveLog(slots.liveLog, ctx);
   const keys = {};
   let net = null, netErr = null, settings = null, diag = null, diagFor = null;
-  let disposed = false;
+  let disposed = false, lookup = null, lookupKey, listing, lookupBusy = false;
 
   const S = () => store.server(sid) || {};
   const R = () => store.runtime(sid) || {state: 'stopped'};
@@ -89,10 +90,9 @@ export function mount(el, ctx) {
       if (rt.watchdog && rt.watchdog.suspended) evid.push(t('dash.crash.watchdog_stopped', {n: rt.watchdog.restarts_in_window}));
       for (const line of (f && f.evidence || []).slice(0, 3)) evid.push(line);
       const fixes = [];
-      if (f && f.auto_fix) fixes.push(ui.button({label: f.fix_key ? t(f.fix_key, f.params || {}, f.fix) : (f.fix || t('dash.crash.fix')), icon: 'wrench', variant: 'primary', onClick: async () => {
-        try { await api.post('/api/doctor/fix', {server_id: sid, action: f.auto_fix.action || f.auto_fix, params: f.auto_fix.params || {}}); ui.toast({level: 'success', text: t('dash.crash.fixed')}); }
-        catch (e) { ui.errorToast(e); }
-      }}));
+      const fix = asFix(f?.auto_fix);
+      if (fix) fixes.push(ui.button({label: t(fix.label_key, fix.params, t('dash.crash.fix')), icon: 'wrench', variant: 'primary',
+        onClick: () => runFix(ctx, fix, {details: f.fix_key ? t(f.fix_key, f.params, f.fix) : f.fix})}));
       fixes.push(ui.button({label: t('dash.crash.restart_plain'), icon: 'restart', variant: fixes.length ? 'secondary' : 'primary', onClick: () => actions.start(sid)}));
       fixes.push(ui.button({label: t('dash.crash.details'), icon: 'file', variant: 'ghost', onClick: () => navigate(`#/s/${enc(sid)}/logs`)}));
       ui.replace(slots.crash, h('section', {class: 'card crash mb16', role: 'alert'},
@@ -212,14 +212,54 @@ export function mount(el, ctx) {
       h('span', {class: 'v', title: value}, value),
       copy ? ui.copyButton(value, {ariaLabel: t('dash.invite.copy_x', {x: label})}) : null);
   }
+  async function checkListing() {
+    if (lookupBusy || store.state.sim) return;
+    const controller = new AbortController();
+    lookup = controller;
+    lookupBusy = true; renderInvite();
+    try {
+      const result = await api.get('/api/servers/' + enc(sid) + '/listing?force=1',
+        {timeout:180000, signal:controller.signal});
+      if (lookup === controller) listing = result;
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        listing = {checked_at:Date.now() / 1000};
+        ui.errorToast(e);
+      }
+    } finally {
+      if (lookup === controller && !disposed) {
+        lookupBusy = false; lookup = null; renderInvite();
+      }
+    }
+  }
+
   function renderInvite() {
     const sv = S(), rt = R();
-    const k = [sv.session_name, sv.ports && sv.ports.game, !!net, !!netErr, net?.public_ip,
+    const current = [sv.session_name || sv.name, sv.ports?.game, rt.pid, rt.started_at, rt.online_at].join('|');
+    if (lookupKey !== current) {
+      lookupKey = current;
+      lookup?.abort(); lookup = null; lookupBusy = false; listing = null;
+    }
+    const proof = joinEvidence(rt, listing);
+    const k = [current, proof.listed, lookupBusy, listing?.checked_at, Math.floor((proof.player || 0) / 60), !!net, !!netErr, net?.public_ip,
       net?.cgnat, firewallCheck(net), net?.firewall?.program_rule_profiles, net?.lan_ips?.[0], sv.name, sv.server_password_set, rt.state, ctx.lang, sv.platforms].join('|');
     once('invite', k, () => {
-      const port = (sv.ports && sv.ports.game) || 7777;
+      const port = rt.ports?.game || sv.ports?.game || 7777;
       const {confirmed, ready: reach} = connectionChecks(net, rt.state);
-      const body = [];
+      const point = (label, state, value) => h('div', {class:'proof-item ' + state},
+        h('span', {class:'hint'}, t('join.proof.' + label)), h('strong', null, value));
+      const status = store.state.sim ? 'sim' : lookupBusy ? 'checking' : proof.listed;
+      const body = [h('div', {class:'join-proof', 'aria-live':'polite'},
+        point('process', proof.process ? 'yes' : '', t('join.proof.' + (proof.process ? 'running' : 'off'))),
+        point('world', proof.online ? 'yes' : '', proof.online ? t('join.proof.ready') :
+          t('join.proof.' + (rt.state === 'starting' ? 'loading' : 'pending'))),
+        point('list', status === 'listed' ? 'yes' : ['absent','mismatch','unknown'].includes(status) ? 'warn' : '',
+          t('join.proof.' + status)),
+        point('player', proof.player ? 'yes' : '', proof.player ? fmt.dateTime(proof.player) : t('join.proof.unseen'))),
+        h('div', {class:'join-verify'},
+          h('p', {class:'hint'}, t('join.proof.limit'), listing?.checked_at ? ' ' + t('join.proof.when', {at:fmt.time(listing.checked_at)}) : ''),
+          proof.online && !store.state.sim ? ui.button({label:t('join.proof.lookup'), icon:'refresh', size:'sm',
+            busy:lookupBusy, onClick:checkListing}) : null)];
       body.push(joinRow(t('dash.invite.name'), sv.session_name || sv.name));
       body.push(guidePanel(sv, t, h));
       if (sv.server_password_set) body.push(ui.button({label: t('join.copyPassword'), icon: 'copy',
@@ -231,8 +271,6 @@ export function mount(el, ctx) {
         h('p', {class: 'hint'}, t('join.external'))));
       const checks = [];
       const ck = (tone, text, sub) => h('div', {class: 'ck'}, h('span', {class: `ic ${tone}`}, ui.icon(tone === 'ok' ? 'check' : tone === 'bad' ? 'x' : 'alert', {size: 'xs'})), h('div', null, text, sub ? h('div', {class: 's'}, sub) : null));
-      if (rt.state === 'running') checks.push(ck('ok', t('dash.invite.ck_listening', {port})));
-      else checks.push(ck('warn', t(['starting','restarting'].includes(rt.state) ? 'dash.starting_hint' : 'dash.invite.ck_not_running')));
       if (net) {
         const rule = firewallCheck(net);
         const profiles = net.firewall?.program_rule_profiles;
@@ -323,7 +361,7 @@ export function mount(el, ctx) {
   const onSet = (e) => { if (e.detail && e.detail.sid === sid) loadSettings(); };
   window.addEventListener('asm:settings-changed', onSet);
   return {
-    unmount() { disposed = true; liveLog.dispose(); unsub(); clearInterval(tick); window.removeEventListener('asm:settings-changed', onSet); },
+    unmount() { disposed = true; lookup?.abort(); liveLog.dispose(); unsub(); clearInterval(tick); window.removeEventListener('asm:settings-changed', onSet); },
     onEvent(ev) { liveLog.event(ev); if (ev.type === 'config' && ev.data && (ev.data.changed || []).includes('installs')) loadSettings(); },
   };
 }

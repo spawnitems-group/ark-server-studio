@@ -1143,7 +1143,7 @@ class SettingsCatalog:
         from .util import atomic_write_json
         atomic_write_json(p, {"version": 1, "entries": entries[-SETTINGS_HISTORY_KEEP:]})
 
-    def history_push(self, install: dict, servers: list[dict], reason: str = "user", params: Optional[dict] = None) -> None:
+    def history_push(self, install: dict, servers: list[dict], reason: str = "user", params: Optional[dict] = None) -> float:
         """Snapshot the CURRENT state before a change (install.settings + overrides of its servers)."""
         iid = install["id"]
         with self._lock:
@@ -1155,6 +1155,7 @@ class SettingsCatalog:
                               for s in servers if s.get("install_id") == iid},
             })
             self._history_save(iid, entries)
+            return entries[-1]["ts"]
 
     def history_list(self, install_id: str, lang: str = "en") -> list[dict]:
         entries = self.history_load(install_id)
@@ -1167,11 +1168,11 @@ class SettingsCatalog:
         out.reverse()
         return out
 
-    def history_pop(self, install_id: str, index: Optional[int] = None) -> Optional[dict]:
+    def history_pop(self, install_id: str, index: Optional[int] = None, *, expected=None) -> Optional[dict]:
         """Remove and return snapshot `index` (default: newest) and everything newer."""
         with self._lock:
             entries = self.history_load(install_id)
-            if not entries:
+            if not entries or (expected is not None and entries != expected):
                 return None
             if index is None:
                 index = len(entries) - 1
@@ -1612,12 +1613,14 @@ class SettingsCatalog:
         p = Path(self.ini_paths(install)[which])
         info = {"file": f, "path": str(p), "exists": p.exists(), "text": "", "encoding": "utf-8", "bom": False,
                 "newline": "\r\n", "size": 0, "mtime": None}
-        if p.exists():
+        if info["exists"]:
             data = p.read_bytes()
             text, codec, bom = ue_ini.decode_bytes(data)
             st = p.stat()
             info.update(text=text, encoding=codec, bom=bom, size=st.st_size, mtime=st.st_mtime,
                         newline="\n" if text.count("\n") > 2 * text.count("\r\n") else "\r\n")
+        from .ini_merge import revision
+        info["revision"] = revision(install, which, data if info["exists"] else None)
         hd = self.ini_history_dir(install["id"])
         info["history"] = ue_ini.list_history(hd, f) if hd else []
         return info
@@ -1696,26 +1699,81 @@ class SettingsCatalog:
             values, _ = self.read_ini_values({f: doc}, file=f)
         return {"ok": not errors, "errors": errors, "warnings": warnings, "values": values}
 
-    def write_raw(self, install: dict, which: str, text: str) -> dict:
+    def check_raw_merge(self, install, which, base, draft, values):
+        self._raw_changes(install, FILES[which], base, draft, values, self._load_owned(install["id"]))
+
+    def _raw_changes(self, install, f, before_text, draft, values, owned):
+        """Resolve what the user edited separately from changes made outside Studio."""
+        before, _ = self.read_ini_values({f: IniDocument.parse(before_text)}, file=f)
+        touched = {key for key in before.keys() | values.keys() if before.get(key) != values.get(key)}
+        if draft is None:
+            return touched
+        mine, _ = self.read_ini_values({f: IniDocument.parse(draft)}, file=f)
+        settings, _ = self.clean_settings(install.get("settings") or {})
+        for key in list(touched):
+            if mine.get(key) != before.get(key):
+                continue
+            if key not in owned and key not in settings:
+                # A foreign key edited outside Studio stays foreign.
+                touched.discard(key)
+            elif settings.get(key) not in (before.get(key), values.get(key)):
+                # Store, editor base and disk all disagree. Never erase a queued edit.
+                raise ue_ini.IniChanged()
+        return touched
+
+    def write_raw(self, install: dict, which: str, text: str, *, expected=..., commit=None, base=None, draft=None) -> dict:
         """Write raw text (validated by caller) keeping the file's encoding; returns {changed, values}."""
         f = FILES[which]
         p = Path(self.ini_paths(install)[which])
         with self._install_lock(install["id"]):
             old_codec, old_bom, old_text = "utf-8", False, ""
-            if p.exists():
-                old_text, old_codec, old_bom = ue_ini.decode_bytes(p.read_bytes())
+            previous = p.read_bytes() if p.exists() else None
+            if expected is not ... and expected != previous:
+                raise ue_ini.IniChanged()
+            if previous is not None:
+                old_text, old_codec, old_bom = ue_ini.decode_bytes(previous)
             # browsers normalise textarea line endings to LF – keep the file's CRLF convention
             if not old_text or old_text.count("\r\n") * 2 >= old_text.count("\n"):
                 text = text.replace("\r\n", "\n").replace("\n", "\r\n")
+            else:
+                text = text.replace("\r\n", "\n")
             doc = IniDocument.parse(text, encoding=old_codec, bom=old_bom)
             doc._orig_non_ascii = not old_text.isascii()
-            changed = doc.save(p, history_dir=self.ini_history_dir(install["id"]))
             values, _ = self.read_ini_values({f: doc}, file=f)
-            # raw edit = new truth for this file: owned = catalog keys now present in it
-            owned = {sid for sid in self._load_owned(install["id"]) if self.by_id.get(sid, {}).get("file") != f}
-            owned |= set(values)
-            self._save_owned(install["id"], owned)
-        return {"changed": changed, "values": values, "file": f}
+            old_owned = self._load_owned(install["id"])
+            # Compare against what the editor opened. An unrelated raw edit must
+            # never roll back a pending catalog value or adopt foreign settings.
+            touched = self._raw_changes(install, f, old_text if base is None else base, draft, values, old_owned)
+            imported = {key: values[key] for key in touched if key in values}
+            owned = (old_owned - touched) | set(imported)
+            written = doc.to_bytes()
+            changed = doc.save(p, history_dir=self.ini_history_dir(install["id"]), expected=previous)
+            try:
+                self._save_owned(install["id"], owned)
+                if commit is not None:
+                    if not p.exists() or p.read_bytes() != written:
+                        raise ue_ini.IniChanged()
+                    settings, _ = self.clean_settings(install.get("settings") or {})
+                    for key in touched:
+                        settings.pop(key, None)
+                    settings.update(imported)
+                    commit(self.sparse(settings))
+            except Exception:
+                # Restore only our own bytes, never overwrite a later external edit.
+                try:
+                    if changed:
+                        if previous is not None:
+                            ue_ini.atomic_write_bytes(p, previous, expected=written)
+                        elif p.exists() and p.read_bytes() == written:
+                            p.unlink()
+                        else:
+                            raise ue_ini.IniChanged()
+                except (OSError, ue_ini.IniError) as exc:
+                    raise ue_ini.IniRollbackError() from exc
+                finally:
+                    self._save_owned(install["id"], old_owned)
+                raise
+        return {"changed": changed, "values": values, "imported": sorted(imported), "file": f}
 
     def restore_raw(self, install: dict, which: str, version: str) -> dict:
         f = FILES[which]

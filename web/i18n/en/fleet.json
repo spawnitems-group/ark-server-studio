@@ -45,7 +45,7 @@
    "read": "View only",
    "control": "Control",
    "readHint": "The invited PC can view server names, maps, player counts and status. It cannot run commands.",
-   "controlHint": "The invited PC can also start, gracefully stop and back up all servers on this device."
+   "controlHint": "Only the selected commands will be available on the selected servers."
   },
   "clients": {
    "title": "Authorized PCs",
@@ -128,14 +128,36 @@
    "offline": "Check that Studio is running on the other PC, access is enabled and the private network or VPN is connected.",
    "disabled": "Remote access is disabled on this PC.",
    "denied": "Access denied. Check permissions on the server PC and reconnect it if necessary.",
-   "invite": "Check the code and simulation mode. Get a new invitation if this code has expired or was already used.",
+   "invite": "Check the code and mode. Use Studio 2.3 or later on both PCs and request a fresh code if needed.",
    "exists": "This PC is already connected.",
    "missing": "This connection no longer exists. Refresh the overview.",
    "storage": "Protected key storage is unavailable. Check your Windows account.",
    "bind": "The address or port is unavailable. Check your network and select a free port.",
    "timeout": "No response in time. Check the status before sending the request again.",
-   "failed": "Connection failed. Check the server PC’s status before trying again."
+   "failed": "Connection failed. Check the server PC’s status before trying again.",
+   "unconfirmed": "The host did not confirm activation. Check the saved PC in your list before pairing again.",
+   "unsaved": "Access is restricted for this session. Windows could not save the change. Retry before restarting or previous permissions may return."
   },
-  "firstRun": "Manage a different server PC"
+  "firstRun": "Manage a different server PC",
+  "access": {
+   "expired": "Expired",
+   "limit": "Restrict",
+   "seen": "Last contact {time}",
+   "legacy": "Existing permission covers all servers, including new ones.",
+   "none": "No matching servers",
+   "until": "Valid until {time}",
+   "unlimited": "Until revoked",
+   "hours": "{n} h",
+   "keep": "Keep current expiry",
+   "manage": "Restrict access for {name}",
+   "pick": "Visible servers",
+   "future": "New servers stay private. Pair both PCs with Studio 2.3 or later.",
+   "duration": "Access duration from now",
+   "limitHint": "You can remove permissions or shorten access. To expand access, revoke and pair again.",
+   "save": "Apply restrictions",
+   "saved": "Access updated.",
+   "required": "Select at least one server. Control also requires at least one action.",
+   "pending": "The other PC is saving the connection. Access is still pending."
+  }
  }
 }

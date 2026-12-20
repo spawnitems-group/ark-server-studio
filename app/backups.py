@@ -26,6 +26,7 @@ import os
 import re
 import shutil
 import sqlite3
+import stat
 import threading
 import time
 import uuid
@@ -95,6 +96,26 @@ K_OVERLAP = msg("backup.error.overlap", "Choose a backup directory outside the s
 K_SHARED_CLUSTER = msg("backup.error.cluster_busy",
                        "Stop the other servers in this cluster before restoring transfers.",
                        "Stoppe vor dem Wiederherstellen der Transfers die anderen Server im Cluster.")
+K_CLUSTER_ID = msg("backup.error.cluster_id",
+                   "The original cluster is unknown or differs from this cluster. Leave transfers out.",
+                   "Der ursprüngliche Cluster ist unbekannt oder ein anderer. Lass die Transfers weg.")
+K_SHARED_CONFIG = msg("backup.error.config_busy",
+                      "Stop the other maps of this installation before restoring settings.",
+                      "Stoppe die übrigen Karten dieser Installation, bevor du Einstellungen einspielst.")
+K_CONFIG = msg("backup.error.config",
+               "These settings cannot be imported safely. Leave settings out or check the INI files.",
+               "Diese Einstellungen lassen sich nicht sicher übernehmen. Lass sie weg oder prüfe die INI-Dateien.")
+K_PREVIEW = msg("backup.error.preview_changed", "The backup or target changed. Reopen the preview.",
+                "Backup oder Ziel hat sich geändert. Öffne die Vorschau erneut.")
+K_LIVE_PATH = msg("backup.error.live_path",
+                  "A linked, unreadable or conflicting file prevents a safe restore. Check the target folders.",
+                  "Eine Verknüpfung, eine unlesbare Datei oder ein Namenskonflikt verhindert das Einspielen. Prüfe die Zielordner.")
+K_RECOVERY_START = msg("backup.error.recovery_start",
+                       "The restore failed and the original server did not confirm startup. Check the logs.",
+                       "Nach dem fehlgeschlagenen Einspielen wurde der Start des alten Servers nicht bestätigt. Prüfe das Protokoll.")
+K_START_FAILED = msg("backup.error.start_failed",
+                     "Files restored. The server did not confirm startup. Check the logs before restarting.",
+                     "Dateien wiederhergestellt. Der Start wurde nicht bestätigt. Prüfe vor dem Neustart das Protokoll.")
 K_UNKNOWN_SERVER = msg("backup.error.unknown_server", "Unknown server.", "Unbekannter Server.")
 
 S_SAVING = msg("backup.step.saving", "Saving the world…", "Welt wird gespeichert…")
@@ -155,6 +176,7 @@ class BackupConfig:
     config_dir_override: Optional[Path] = None
     server_id: Optional[str] = None
     mod_snapshot: Optional[Callable[[], bytes]] = None
+    cluster_origin: Optional[dict] = None
 
     @property
     def saved(self) -> Path:
@@ -171,6 +193,10 @@ class BackupConfig:
     @property
     def archive_map(self) -> str:
         return map_token(self.map_id)
+
+    @property
+    def world_member(self) -> str:
+        return f"SavedArks/{self.map_id}/{self.map_id}.ark"
 
 
 def map_token(map_id: str) -> str:
@@ -208,24 +234,28 @@ def _stat_sig(p: Path):
 
 def collect_sources(cfg: BackupConfig) -> list:
     """Return [(source Path, archive name)]."""
+    _check_live_roots(cfg)
     out = []
     if cfg.save_dir.is_dir():
         for p in sorted(cfg.save_dir.iterdir()):
-            if not p.is_file():
-                continue
             if not cfg.include_server_backups and _match(p.name, SERVER_OWN_BACKUPS):
                 continue
             if _match(p.name, SAVE_PATTERNS) or cfg.include_server_backups:
+                if _plain_path(p):
+                    continue
                 out.append((p, f"SavedArks/{cfg.map_id}/{p.name}"))
     for n in CONFIG_FILES:
         p = cfg.config_dir / n
-        if p.is_file():
+        if os.path.lexists(p):
+            if _plain_path(p):
+                raise BackupError("not a configuration file", K_LIVE_PATH)
             out.append((p, f"Config/WindowsServer/{n}"))
     if cfg.cluster_dir and Path(cfg.cluster_dir).is_dir():
         base = Path(cfg.cluster_dir)
-        for p in sorted(base.rglob("*")):
-            if p.is_file() and not p.is_symlink():
-                out.append((p, "Cluster/" + p.relative_to(base).as_posix()))
+        # Inspect folders before descending, including NTFS junctions.
+        for rel, (directory, *_) in sorted(_live_tree(base).items()):
+            if not directory:
+                out.append((base / rel, "Cluster/" + rel.as_posix()))
     for mf in cfg.manager_files:
         mf = Path(mf)
         if mf.is_file():
@@ -330,8 +360,7 @@ def create_backup(cfg: BackupConfig, rcon=None, label: str = "auto", clock=None,
     else:
         save_info = {"save_sent": False}
     sources = collect_sources(cfg)
-    recovery_only = not any(a.startswith("SavedArks/") and a.endswith(".ark") and p.stat().st_size
-                            and not _match(a, SERVER_OWN_BACKUPS) for p, a in sources)
+    recovery_only = not any(a == cfg.world_member and p.stat().st_size for p, a in sources)
     if recovery_only and not (preserve_damaged and sources):
         raise BackupError(f"Kein Spielstand gefunden / no save found in {cfg.save_dir}", K_NO_SAVE)
     raw = sum(p.stat().st_size for p, _ in sources)
@@ -390,6 +419,8 @@ def create_backup(cfg: BackupConfig, rcon=None, label: str = "auto", clock=None,
             manifest["recovery_only"] = True
         if cfg.server_id:
             manifest["server_id"] = cfg.server_id
+        if cfg.cluster_origin:
+            manifest["cluster_origin"] = dict(cfg.cluster_origin)
         prog(S_ZIPPING, 75)
         part = final.with_name(final.name + ".partial")
         with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED,
@@ -557,12 +588,16 @@ def read_manifest(zip_path: Path) -> dict:
 
 
 def verify_backup(cfg: BackupConfig, zip_path: Path, *, staging: Optional[Path] = None,
-                  progress=None, disk_usage=shutil.disk_usage, saves_only: bool = False) -> dict:
+                  progress=None, disk_usage=shutil.disk_usage, saves_only: bool = False,
+                  expected_manifest: Optional[dict] = None, _safety_check: bool = False) -> dict:
     """Check all files on the same handle. Trials may stage only the game saves."""
     try:
         with zipfile.ZipFile(zip_path) as z:
             manifest = _read_manifest(z)
-            if manifest.get("recovery_only"):
+            if expected_manifest is not None and manifest != expected_manifest:
+                raise BackupError("archive changed", K_PREVIEW)
+            recovery_check = _safety_check and manifest.get("recovery_only") and staging is None
+            if manifest.get("recovery_only") and not recovery_check:
                 raise BackupError("manual recovery only", K_RECOVERY_ONLY)
             if manifest["map"] != cfg.map_id:
                 raise BackupError("wrong map", K_WRONG_MAP, backup_map=manifest["map"], map=cfg.map_id)
@@ -578,7 +613,7 @@ def verify_backup(cfg: BackupConfig, zip_path: Path, *, staging: Optional[Path] 
                 size = z.getinfo(name).file_size
                 total += size
                 if name.startswith(saves) and "/" not in name[len(saves):]:
-                    if name.endswith(".ark") and size and not _match(name, SERVER_OWN_BACKUPS):
+                    if name == cfg.world_member and size:
                         parts.add("saves")
                     profiles += int(name.endswith(".arkprofile"))
                     tribes += int(name.endswith(".arktribe"))
@@ -588,7 +623,7 @@ def verify_backup(cfg: BackupConfig, zip_path: Path, *, staging: Optional[Path] 
                     parts.add("cluster")
                 elif not name.startswith("Manager/"):
                     raise BackupError("unexpected archive path", K_BAD_ARCHIVE)
-            if "saves" not in parts:
+            if "saves" not in parts and not recovery_check:
                 raise BackupError("missing world", K_BAD_ARCHIVE)
             if staging is not None:
                 check_disk_space(staging, total, cfg.min_free_bytes, disk_usage)
@@ -611,6 +646,8 @@ def verify_backup(cfg: BackupConfig, zip_path: Path, *, staging: Optional[Path] 
                             progress(done / total)
                 if digest.hexdigest() != entry["sha256"]:
                     raise BackupError("checksum mismatch", K_CHECKSUM, file=name)
+            if staging is not None:
+                verify_ark_copy(staging / PurePosixPath(cfg.world_member))
             return {"files": len(files), "bytes": total, "profiles": profiles, "tribes": tribes,
                     "parts": sorted(parts)}
     except BackupError:
@@ -619,11 +656,84 @@ def verify_backup(cfg: BackupConfig, zip_path: Path, *, staging: Optional[Path] 
         raise BackupError("invalid backup archive", K_BAD_ARCHIVE) from e
 
 
+def _plain_path(p: Path, st=None) -> bool:
+    """Return whether this entry is a directory. Do not follow links during a swap."""
+    st = st or p.lstat()
+    if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise BackupError("linked target", K_LIVE_PATH)
+    if stat.S_ISDIR(st.st_mode):
+        return True
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+        raise BackupError("unsupported target", K_LIVE_PATH)
+    return False
+
+
+def _check_live_roots(cfg):
+    base = Path(cfg.server_root).resolve()
+    for root in (cfg.save_dir, cfg.config_dir):
+        if not root.resolve().is_relative_to(base):
+            raise BackupError("outside server folder", K_LIVE_PATH)
+    for root in (cfg.save_dir, cfg.config_dir, cfg.cluster_dir):
+        if root and os.path.lexists(root) and not _plain_path(Path(root)):
+            raise BackupError("not a folder", K_LIVE_PATH)
+
+
+def _live_tree(root):
+    """Fingerprint a pending swap including extra directories without following links."""
+    if not os.path.lexists(root):
+        return None
+    entries = {}
+    stack = [root]
+    while stack:
+        path = stack.pop()
+        st = path.lstat()
+        folder = _plain_path(path, st)
+        entries[path.relative_to(root)] = (folder, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+        if folder:
+            stack.extend(path.iterdir())
+    return entries
+
+
+def _restore_inventory(cfg, parts, incoming):
+    """Return local extras and a per-target snapshot to verify after each rename."""
+    extras, pending = [], {}
+    try:
+        _check_live_roots(cfg)
+        for part, root in (("saves", cfg.save_dir), ("config", cfg.config_dir), ("cluster", cfg.cluster_dir)):
+            if root is None:
+                continue
+            if part == "config":
+                for name in CONFIG_FILES:
+                    path = root / name
+                    if os.path.lexists(path) and _plain_path(path):
+                        raise BackupError("not an INI file", K_LIVE_PATH)
+                    if part in parts:
+                        pending[path] = _live_tree(path)
+                continue
+            tree = _live_tree(root)
+            if part not in parts:
+                continue
+            pending[root] = tree
+            if part != "saves" or tree is None:
+                continue
+            for rel, (folder, *_) in tree.items():
+                if len(rel.parts) != 1:
+                    continue
+                if folder or _match(rel.name, SERVER_OWN_BACKUPS) or not _match(rel.name, SAVE_PATTERNS):
+                    if (incoming / rel).exists():
+                        raise BackupError("cannot overwrite a local extra", K_LIVE_PATH)
+                    extras.append(rel.name)
+    except OSError as exc:
+        raise BackupError("unreadable target", K_LIVE_PATH) from exc
+    return sorted(extras), pending
+
+
 def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], bool],
                    stop_server: Optional[Callable[[], None]] = None,
                    parts=("saves", "config", "cluster"), clock=None,
                    disk_usage=shutil.disk_usage,
-                   progress: Optional[Callable[[str, Optional[float]], None]] = None) -> dict:
+                   progress: Optional[Callable[[str, Optional[float]], None]] = None, *,
+                   expected_manifest: Optional[dict] = None, prepare=None, safety_blobs=None, safety_ready=None) -> dict:
     """Stage and verify before downtime. Then stop, secure the live world and swap."""
     clock = clock or RealClock()
 
@@ -645,9 +755,13 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
     if not parts or any(part not in targets for part in parts) or len(set(parts)) != len(parts):
         raise BackupError("invalid restore selection", K_BAD_ARCHIVE)
     _check_backup_location(cfg)
+    roots = [p.resolve() for p in targets.values() if p]
+    if any(a.is_relative_to(b) for n, a in enumerate(roots) for m, b in enumerate(roots) if n != m):
+        raise BackupError("overlapping targets", K_OVERLAP)
     staging = Path(cfg.backup_dir) / (".restore-" + uuid.uuid4().hex)
     staging.mkdir(parents=True)
     swapped = []
+    carried = []
     installed = []
     stamp = uuid.uuid4().hex
 
@@ -657,14 +771,36 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
         if old is not None:
             os.replace(tgt, old)
         swapped.append((tgt, old))
+        # Catch a last-moment change even between the safety ZIP and the rename.
+        if (_live_tree(old) if old else None) != before[tgt]:
+            raise BackupError("files changed during swap", K_PREVIEW)
         shutil.move(str(src), str(tgt))
         return old
 
     try:
-        report = verify_backup(cfg, zip_path, staging=staging, disk_usage=disk_usage,
+        report = verify_backup(cfg, zip_path, staging=staging, disk_usage=disk_usage, expected_manifest=expected_manifest,
                                progress=lambda f: prog(S_EXTRACT, 2 + f * 43))
         if not any(targets[p] and p in report["parts"] for p in parts):
             raise BackupError("no selected files", K_BAD_ARCHIVE)
+        if cfg.server_id and "cluster" in parts and "cluster" in report["parts"]:
+            from .backup_restore import check_cluster
+            check_cluster(cfg, zip_path, expected_manifest or read_manifest(zip_path))
+        incoming = staging / PurePosixPath(prefix["saves"])
+        _restore_inventory(cfg, parts, incoming)
+        finalize = prepare(staging) if prepare else None
+        # A cross-volume move first copies files to the destination volume.
+        required = {}
+        for part in parts:
+            target = targets[part]
+            src = staging / PurePosixPath(prefix[part])
+            if target and src.is_dir():
+                parent = _existing_parent(target)
+                dev = parent.stat().st_dev
+                if dev != staging.stat().st_dev:
+                    count = sum(p.stat().st_size for p in src.rglob("*") if p.is_file())
+                    required[dev] = (parent, count + required.get(dev, (None, 0))[1])
+        for parent, needed in required.values():
+            check_disk_space(parent, needed, cfg.min_free_bytes, disk_usage)
         current = collect_sources(cfg)
         if current:
             check_disk_space(Path(cfg.backup_dir), 2 * sum(p.stat().st_size for p, _ in current),
@@ -676,13 +812,19 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
             stop_server()
             if is_running():
                 raise BackupError("server failed to stop", K_STOP_FAILED)
+        extras, before = _restore_inventory(cfg, parts, incoming)
         if collect_sources(cfg):
             prog(S_PRE_RESTORE, 60)
             pre = create_backup(cfg, rcon=None, label="pre-restore", clock=clock, disk_usage=disk_usage,
-                                preserve_damaged=True)
+                                 preserve_damaged=True, extra_blobs=safety_blobs() if safety_blobs else None)
+            verify_backup(cfg, pre, _safety_check=True)
             recovery_only = bool(read_manifest(pre).get("recovery_only"))
+        if safety_ready:
+            safety_ready(pre, recovery_only)
         if is_running():
             raise BackupError("server running", K_RUNNING)
+        if _restore_inventory(cfg, parts, incoming) != (extras, before):
+            raise BackupError("target changed", K_PREVIEW)
         prog(S_SWAP, 75)
         for part in parts:
             tgt = targets.get(part)
@@ -698,15 +840,23 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
                 continue
             old = install(src, tgt)
             if part == "saves" and old is not None:
-                for f in old.iterdir():
-                    if f.is_file() and _match(f.name, SERVER_OWN_BACKUPS) and not (tgt / f.name).exists():
-                        shutil.copy2(f, tgt / f.name)
+                for name in extras:
+                    live, prior = tgt / name, old / name
+                    if os.path.lexists(live):
+                        raise BackupError("conflicting target", K_LIVE_PATH)
+                    os.replace(prior, live)
+                    carried.append((live, prior))
         if not installed:
             raise BackupError("no selected files", K_BAD_ARCHIVE)
+        if finalize:
+            finalize()
     except Exception:
         incomplete = False
         for tgt, old in reversed(swapped):
             try:
+                if tgt == cfg.save_dir:
+                    for live, prior in reversed(carried):
+                        os.replace(live, prior)
                 if tgt.is_dir():
                     shutil.rmtree(tgt)
                 else:
@@ -728,7 +878,7 @@ def restore_backup(cfg: BackupConfig, zip_path: Path, is_running: Callable[[], b
             else:
                 U.safe(old.unlink)
     return {"restored": str(zip_path), "pre_restore_backup": str(pre) if pre else None,
-            "parts": installed, "pre_recovery_only": recovery_only}
+            "parts": installed, "pre_recovery_only": recovery_only, "preserved_entries": len(carried)}
 
 
 # =========================================================================== service
@@ -832,8 +982,10 @@ class BackupService:
         b = srv.get("backup") or {}
         paths = U.server_paths(self.manager, self.store, sid)
         root = paths.root or Path(".")
+        cluster_dir = self._cluster_dir(srv)
+        origin = {"id": srv["cluster_id"], "cluster_id": cluster_dir.name} if cluster_dir else None
         return BackupConfig(server_root=root, map_id=U.effective_map(srv), backup_dir=self.backup_dir(sid),
-                            cluster_dir=self._cluster_dir(srv), settle_s=self.settle_s,
+                            cluster_dir=cluster_dir, cluster_origin=origin, settle_s=self.settle_s,
                             save_timeout_s=self.save_timeout_s, min_free_bytes=self.min_free_bytes,
                             keep_last=int(b.get("keep_last", 24) or 0), keep_daily=int(b.get("keep_daily", 7) or 0),
                             keep_weekly=int(b.get("keep_weekly", 4) or 0),
@@ -846,9 +998,17 @@ class BackupService:
         srv = self._server(sid)
         snap = {"server": dict(srv)}
         snap["server"].pop("server_password", None)
+        snap["server"]["extra_args"] = U.redact(srv.get("extra_args") or "")
+
+        def non_secret(values):
+            return {k: v for k, v in (values or {}).items() if not re.search(
+                r"password|passwd|secret|token|apikey|api_key|url$", k, re.IGNORECASE)}
+
+        snap["server"]["overrides"] = non_secret(srv.get("overrides"))
         try:
             inst = dict(self.store.install(srv["install_id"]))
             inst.pop("admin_password", None)
+            inst["settings"] = non_secret(inst.get("settings"))
             snap["install"] = inst
         except KeyError:
             pass
@@ -916,6 +1076,8 @@ class BackupService:
             m = read_manifest(p)
             save = m.get("save") or {}
             brief = {"recovery_only": bool(m.get("recovery_only")),
+                     "profiles": sum(f["path"].casefold().endswith(".arkprofile")
+                                     for f in m["files"] if f["path"].startswith("SavedArks/")),
                      "has_config": any(f["path"].startswith("Config/WindowsServer/") for f in m["files"]),
                      **({"server_id": m["server_id"]} if "server_id" in m else {}),
                      "save_confirmed": bool(save.get("save_confirmed")), "hot": bool(save.get("save_sent")),
@@ -931,6 +1093,7 @@ class BackupService:
         return brief
 
     def list(self, sid: str) -> dict:
+        from . import backup_history
         srv = self._server(sid)
         d = self.backup_dir(sid)
         items = []
@@ -950,7 +1113,8 @@ class BackupService:
             pass
         with self._guard:
             active = self._active.get(sid)
-        return {"backups": items, "dir": str(d), "free_bytes": free, "total_bytes": total,
+        return {"backups": items, "history": backup_history.recent(self, sid),
+                "dir": str(d), "free_bytes": free, "total_bytes": total,
                 "total_size": sum(i["size"] for i in items), "next_auto": self.next_auto(sid),
                 "settings": srv.get("backup") or {},
                 "active_job": U.job_dict(active) if active is not None and getattr(active, "finished", 1) is None else None}
@@ -1124,7 +1288,7 @@ class BackupService:
 
     # ------------------------------------------------------------------ restore
     def restore(self, bid: str, stop: bool = False, countdown_min: int = 0, parts: Optional[list] = None,
-                start_after: Optional[bool] = None):
+                start_after: Optional[bool] = None, preview_token: Optional[str] = None):
         sid, path = self.resolve(bid)
         srv = self._server(sid)
         man = read_manifest_safe(path)
@@ -1150,74 +1314,12 @@ class BackupService:
                 or ("cluster" in parts and self._cluster_dir(srv) is None)):
             raise U.OpsError(400, "invalid_parts", K_BAD_ARCHIVE)
 
-        def checked_running():
-            if "cluster" in parts:
-                for other in self.store.servers():
-                    if (other["id"] != sid and other.get("cluster_id") == srv.get("cluster_id")
-                            and self.manager.is_running(other["id"])):
-                        raise BackupError("cluster in use", K_SHARED_CLUSTER)
-            return self.manager.is_running(sid)
+        from . import backup_restore
+        return backup_restore.schedule(self, sid, bid, path, man, parts, stop, countdown_min, start_after, preview_token)
 
-        with self._guard:
-            cur = self._active.get(sid)
-            if cur is not None and getattr(cur, "finished", None) is None:
-                raise U.OpsError(409, "backup_busy", K_BUSY)
-            job = self.jobs.create("restore", server_id=sid)
-            self._active[sid] = job
-        countdown_min = max(0, min(60, int(countdown_min or 0)))
-
-        def run(job):
-            from .jobs import JobFailed
-            stopped_by_us = False
-
-            def stop_server():
-                nonlocal stopped_by_us
-                sj = U.call_compat(self.manager.stop, sid, countdown_min=countdown_min, reason="restore", backup=False)
-                state = U.wait_job(sj, countdown_min * 60 + self.stop_wait_s)
-                stopped_by_us = state == "done" and not self.manager.is_running(sid)
-                if not stopped_by_us:
-                    raise BackupError("stop failed", K_STOP_FAILED)
-
-            lock = self._lock_for(sid)
-            if not lock.acquire(timeout=self.stop_wait_s):
-                raise JobFailed(U.text(K_BUSY), K_BUSY)
-            signature = self._archive_key(path)
-            try:
-                cfg = self.config_for(sid)
-                was_running = checked_running()
-                res = restore_backup(cfg, path, is_running=checked_running, parts=tuple(parts),
-                                     stop_server=stop_server if was_running and stop else None,
-                                     clock=self.clock, disk_usage=self.disk_usage,
-                                     progress=lambda s, p: job.update(progress=p, step=s, message=U.text(s)))
-            except BackupError as e:
-                if e.key in (K_BAD_ARCHIVE, K_CHECKSUM, K_UNSAFE):
-                    self._remember_check(signature, False)
-                key = e.key or K_RESTORE_FAILED
-                params = {**e.params, "error": U.text(key, "en", **e.params)}
-                self._toast("error", key, sid, **e.params)
-                if stopped_by_us and key != K_ROLLBACK:
-                    U.safe(U.call_compat, self.manager.start, sid, reason="restore_failed")
-                raise JobFailed(params["error"], key, **params) from e
-            except Exception as e:  # noqa: BLE001
-                self._toast("error", T_RESTORE_FAILED, sid, error=str(e))
-                if stopped_by_us:
-                    U.safe(U.call_compat, self.manager.start, sid, reason="restore_failed")
-                raise JobFailed(U.text(K_RESTORE_FAILED, error=str(e)), K_RESTORE_FAILED, error=str(e)) from e
-            finally:
-                lock.release()
-            self._remember_check(signature, True)
-            pre = res.get("pre_restore_backup")
-            res["pre_restore_backup"] = make_bid(sid, Path(pre)) if pre else None
-            res["restored"] = bid
-            res["started"] = False
-            if (stopped_by_us if start_after is None else bool(start_after)):
-                job.update(progress=95, step=S_STARTING, message=U.text(S_STARTING))
-                sj = U.safe(U.call_compat, self.manager.start, sid, reason="restore")
-                res["started"] = sj is not None
-                res["start_job"] = getattr(sj, "id", None)
-            self._toast("success", T_RESTORED, sid)
-            return res
-        return self.jobs.run(job, run)
+    def restore_preview(self, bid: str):
+        from . import backup_restore
+        return backup_restore.preview(self, bid)
 
     # ------------------------------------------------------------------ delete
     def delete(self, bid: str) -> dict:

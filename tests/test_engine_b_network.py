@@ -144,6 +144,18 @@ class NetworkServiceTests(unittest.TestCase):
         self.assertIn("network.listing.hint.not_running", keys)
         self.assertIn("network.listing.hint.other_port", keys)
 
+    def test_listing_requires_session_at_endpoint_and_a_valid_feed(self):
+        self.list_data = [entry("Previous server", "203.0.113.7", 7777)]
+        result = self.net.listing(self.sids[0])
+        self.assertIsNone(result["listed"])
+        self.assertTrue(result["name_mismatch"])
+        self.assertIsNone(result["entry"])
+        self.list_data = []
+        self.assertIsNone(self.net.listing(self.sids[0], force=True)["listed"])
+        self.list_data = [entry("Test Server 1", "203.0.113.7", 7777)]
+        offline = self.make(http_text=text_http({}))
+        self.assertIsNone(offline.listing(self.sids[0])["listed"])
+
     def test_listing_fetch_failure(self):
         def boom(url, timeout=20.0):
             raise OSError("no internet")

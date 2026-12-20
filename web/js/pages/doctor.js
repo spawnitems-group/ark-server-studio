@@ -1,5 +1,6 @@
 // Doctor: "Why can't my friends join?" – runs checks with live job progress, groups results (problems / warnings / ok),
 // plain explanations with one-click fixes (/api/doctor/fix), "Fix all" for safe fixes and a copyable support report.
+import {runFix} from '../doctor-actions.js';
 import { pageRoot, pageHead, rt, srv, fill, listOf, forMe, fmt, tx, jobOf, copyText } from './b_common.js';
 
 export const meta = {
@@ -105,7 +106,7 @@ export function mount(el, ctx) {
     const fails = checks.filter((c) => c.status === 'fail');
     const warns = checks.filter((c) => c.status === 'warn');
     const ok = counted.filter((c) => c.status === 'ok').length;
-    const fixable = [...fails, ...warns].filter((c) => c.fix && c.fix.action && c.fix.safe !== false && !c.fix.manual && !["remove_old_cert", "check_crls"].includes(c.fix.action));
+    const fixable = [...fails, ...warns].filter((c) => c.fix && c.fix.action && c.fix.safe === true && !c.fix.manual && !c.fix.confirm);
     let head; let sub; let tone;
     if (running) { head = t('doctor.running'); sub = t('doctor.runningSub'); tone = 'run'; }
     else if (!report) { head = t('doctor.never'); sub = t('doctor.neverSub'); tone = 'none'; }
@@ -170,34 +171,12 @@ export function mount(el, ctx) {
       acts.length ? ui.h('div', { class: 'row gap8 wrap dc-acts' }, acts) : ui.h('span'));
   }
 
-  async function doFix(c, confirmed = false) {
-    const res = await api.post('/api/doctor/fix', { server_id: sid, action: c.fix.action, confirm: confirmed, params: c.fix.params || {} });
-    if (res?.manual) return res;
-    if (res?.ok === false) throw new Error(tx(t, res.key, res.params, res.text || t('doctor.fixFailed')));
-    const j = jobOf(res);
-    if (j) {
-      const done = await ui.watchJob(j.id);
-      if (done.state !== 'done') throw Object.assign(new Error(done.error || 'failed'), { name: 'ApiError', key: done.error_key || 'doctor.fixFailed', params: done.params || {}, message: done.error || '' });
-    }
-    return res;
-  }
   async function fixOne(c) {
-    if (c.fix.confirm || c.fix.risk === 'high') {
-      const ok = await ui.confirm({ title: tx(t, c.fix.label_key, c.fix.params, c.fix.label || t('doctor.fix')), body: tx(t, c.fix.confirm_key, c.fix.params, c.fix.confirm_text || t('doctor.confirmFix')), risk: 'medium' });
-      if (!ok) return;
-    }
     fixing.add(c.id); render();
-    try {
-      const result = await doFix(c, !!c.fix.confirm);
-      if (result?.manual) {
-        fixing.delete(c.id); render();
-        ui.modal({title: title(c), body: tx(t, result.steps_key, {}, (result.steps || []).join(' '))});
-        return;
-      }
-      ui.toast({ level: 'success', text: result?.restart_required ? tx(t, result.key, result.params, result.text) : t('doctor.fixed', { title: title(c) }) });
-      fixing.delete(c.id);
-      run();
-    } catch (e) { fixing.delete(c.id); render(); ui.errorToast(e); }
+    let done = false;
+    try { done = await runFix(ctx, c.fix, {details: detail(c)}); }
+    finally { fixing.delete(c.id); if (!disposed) render(); }
+    if (done && !disposed) run();
   }
   async function fixAllSafe(list) {
     const elevated = list.some((c) => c.fix.elevated);
@@ -212,7 +191,7 @@ export function mount(el, ctx) {
     let okN = 0; const failed = [];
     for (const c of list) {
       fixing.add(c.id); render();
-      try { const result = await doFix(c); if (result?.manual) throw new Error(result.text); okN++; } catch (e) { failed.push([c, e]); }
+      try { if (await runFix(ctx, c.fix, {batch: true})) okN++; } catch (e) { failed.push([c, e]); }
       fixing.delete(c.id);
     }
     if (failed.length) ui.toast({ level: 'warn', title: t('doctor.fixSome', { ok: okN, total: list.length }), text: failed.map(([c, e]) => title(c) + ': ' + ui.errorText(e)).join('\n') });

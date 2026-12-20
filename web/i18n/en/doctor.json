@@ -59,6 +59,12 @@
   },
   "tech": "Technical names (for experts): {list}",
   "title": "Doctor",
-  "uacNote": "Windows asks once for permission (admin rights) for some of these."
+  "uacNote": "Windows asks once for permission (admin rights) for some of these.",
+  "trialSpace": "{map} · {disk} GiB free disk space required · about {ram} GiB RAM",
+  "trialSingle": "One run without plugins or optional mods. Cancel any time.",
+  "trialMany": "Testing {n} optional mods may require several runs. Map dependencies stay active. Cancel any time.",
+  "trialStart": "Start trial",
+  "trialPassed": "{n} optional mods · world started",
+  "trialFailed": "{n} optional mods · startup failed"
  }
 }

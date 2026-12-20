@@ -580,6 +580,8 @@ class ServerRuntime:
         self.ram_mb: Optional[int] = None
         self.rcon_ok: Optional[bool] = None
         self.last_rcon_check = 0.0
+        self.players_checked_at = None
+        self.last_player_seen_at = None
         self.warnings: list[dict] = []
         self.needs_restart = False
         self.extra: dict = {}
@@ -663,6 +665,7 @@ class ServerRuntime:
             self.stop_info = {}
             self._exit_handled = False
             self.players, self.cpu, self.ram_mb, self.rcon_ok = 0, None, None, None
+            self.players_checked_at = self.last_player_seen_at = None
             self.needs_restart = False
             self.log_for_ready = log_for_ready
             gl = launch.get("game_log")
@@ -752,6 +755,7 @@ class ServerRuntime:
             self.pid = self.create_time = None
             self.online_at = None
             self.players, self.cpu, self.ram_mb, self.rcon_ok = 0, None, None, None
+            self.players_checked_at = self.last_player_seen_at = None
             self.countdown = None
             self.logwatch = None
             self.close_rcon()
@@ -807,10 +811,17 @@ class ServerRuntime:
 
     def rcon(self, command: str, timeout: Optional[float] = None) -> str:
         try:
+            session = (self.pid, self.started_at)
             out = self.rcon_client().command(command, timeout=timeout)
+            if session != (self.pid, self.started_at):
+                raise RconConnectionError("server changed during RCON request")
         except RconTimeout:
+            if command.strip().lower() == "listplayers":
+                self.players_checked_at = None
+                self.mark_dirty()
             raise
         except RconError:
+            self.players_checked_at = None
             if self.rcon_ok is not False:
                 self.rcon_ok = False
                 self.mark_dirty()
@@ -822,7 +833,12 @@ class ServerRuntime:
         self.last_rcon_check = time.monotonic()
         if command.strip().lower() == "listplayers":
             n = len(parse_list_players(out))
-            if n != self.players:
+            confirmed = n > 0 or out.strip().casefold() == "no players connected"
+            self.players_checked_at = time.time() if confirmed else None
+            if n > 0:
+                self.last_player_seen_at = self.players_checked_at
+            self.mark_dirty()
+            if confirmed and n != self.players:
                 self.players = n
                 self.mark_dirty()
         return out
@@ -858,7 +874,7 @@ class ServerRuntime:
 
     # ------------------------------------------------------------------ graceful stop
     def graceful_stop(self, job=None, *, strict: bool = False, skip_save: bool = False, allow_kill: bool = False,
-                      exit_timeout: float = 180.0, save_timeout: float = 120.0,
+                      exit_timeout: float = 180.0, save_timeout: float = 120.0, require_empty: bool = False,
                       progress: tuple = (0.0, 100.0), save_dir: Optional[Path] = None,
                       clock: Callable[[], float] = time.monotonic,
                       sleep: Callable[[float], None] = time.sleep) -> dict:
@@ -867,7 +883,7 @@ class ServerRuntime:
         Raises StopRefused when RCON is unreachable on an online server and allow_kill is False.
         """
         p0, p1 = progress
-        rep: dict = {"saved": False, "forced": False, "force_reason": None, "steps": []}
+        rep: dict = {"saved": bool(skip_save), "forced": False, "force_reason": None, "steps": []}
 
         def upd(frac, step, text):
             if job is not None:
@@ -908,6 +924,15 @@ class ServerRuntime:
         if not self.is_running():
             self.handle_exit()
             return rep
+        if require_empty:
+            try:
+                empty = self.rcon("ListPlayers", timeout=8).strip().casefold() == "no players connected"
+            except (RconError, ValueError):
+                empty = False
+            if not empty:
+                with self.lock:
+                    self.expected_exit = False
+                raise StopRefused("Player check no longer confirms an empty server.", "error.occupancy_changed")
         if strict and not rep["saved"]:
             with self.lock:
                 self.expected_exit = False
@@ -985,7 +1010,9 @@ class ServerRuntime:
                     "countdown": dict(self.countdown) if self.countdown else None,
                     "job": self.job.to_dict() if self.job is not None else None,
                     "last_crash": dict(self.last_crash) if self.last_crash else None,
-                    "rcon_ok": self.rcon_ok, "needs_restart": self.needs_restart,
+                    "rcon_ok": self.rcon_ok, "players_checked_at": self.players_checked_at,
+                    "last_player_seen_at": self.last_player_seen_at,
+                    "needs_restart": self.needs_restart,
                     "warnings": list(self.warnings),
                     "launch_ports": ({"game": self.launch.get("game"), "rcon": self.launch.get("rcon")}
                                      if self.pid else None),

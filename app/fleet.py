@@ -22,7 +22,8 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, services
+from . import __version__, fleet_access, services
+from .fleet_access import ACTIONS
 from .util import atomic_write_bytes
 from .web.router import ApiError, route
 
@@ -34,7 +35,6 @@ NETWORKS = tuple(ipaddress.ip_network(cidr) for cidr in
 ERRORS = {"unsupported", "invalid", "busy", "offline", "disabled", "denied", "invite", "exists",
           "missing", "storage", "bind", "timeout", "failed"}
 ROLES = ("read", "control")
-ACTIONS = ("start", "stop", "backup")
 IDENTITY = re.compile(r"[0-9a-f]{16}")
 JOB_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 KEY = re.compile(r"[a-zA-Z0-9_-]{43}")
@@ -231,6 +231,10 @@ def _server(row):
     _require(isinstance(row, dict) and isinstance(row.get("id"), str)
              and JOB_NAME.fullmatch(row["id"]), "failed")
     out = {"id": row["id"], "busy": bool(row.get("busy"))}
+    if "allowed_actions" in row:
+        actions = row["allowed_actions"]
+        _require(isinstance(actions, list) and all(a in ACTIONS for a in actions), "failed")
+        out["allowed_actions"] = list(actions)
     for k in ("name", "state", "map"):
         out[k] = row[k][:128] if isinstance(row.get(k), str) else ""
     for k in ("players", "max_players"):
@@ -251,13 +255,23 @@ class FleetService:
         self.invitation = None
         self.actions = {}
         self.jobs = {}
+        self.seen = {}
         self.storage_error = False
+        self.activating = set()
+        self.unsaved = False
         self.cfg = {"enabled": False, "address": "", "port": DEFAULT_PORT,
                     "peers": {}, "clients": {}, "instance": secrets.token_hex(16)}
         if self.supported and self.path.exists() and os.name == "nt":
             try:
                 _require(self.path.stat().st_size <= 256 * 1024)
-                cfg = json.loads(_dpapi(self.path.read_bytes(), decrypt=True))
+                record = json.loads(_dpapi(self.path.read_bytes(), decrypt=True))
+                if "schema" in record:
+                    _require(record["schema"] == 2)
+                    cfg = record["payload"]
+                else:
+                    # 2.1 had unrestricted grants by role. It never wrote scoped clients.
+                    _require(all("scope" not in row for row in record["clients"].values()))
+                    cfg = record
                 _require(cfg["sim"] is self.sim and isinstance(cfg["instance"], str))
                 _require(isinstance(cfg["clients"], dict) and isinstance(cfg["peers"], dict))
                 self.cfg = cfg
@@ -269,12 +283,26 @@ class FleetService:
         _require(not self.storage_error, "storage", 503)
         try:
             if os.name == "nt":
-                atomic_write_bytes(self.path, _dpapi(json.dumps(config).encode()))
+                # 2.1 readers must fail closed instead of silently ignoring scope
+                # or expiry. Keep old-profile import, migrate on the first write.
+                blob = _dpapi(json.dumps({"schema": 2, "payload": config}).encode())
+                _require(len(blob) <= 256 * 1024, "storage", 503)
+                atomic_write_bytes(self.path, blob)
             elif not self.sim:
                 raise OSError
         except OSError:
             raise _error("storage", 503) from None
         self.cfg = config
+        self.unsaved = False
+
+    def _revoke(self, **changes):
+        # Even when storage is unavailable, enforce reductions immediately.
+        try:
+            self._commit(**changes)
+        except ApiError as exc:
+            self.cfg = {**self.cfg, **changes}
+            self.unsaved = True
+            raise _error("unsaved", 503) from exc
 
     def _check(self):
         _require(self.supported, "unsupported", 503)
@@ -317,7 +345,7 @@ class FleetService:
             if not enabled:
                 self._shutdown()
                 with self.lock:
-                    self._commit(enabled=False)
+                    self._revoke(enabled=False)
                 return {"ok": True}
             if self.listener and self.listener.server_address == (address, port):
                 return {"ok": True}
@@ -344,12 +372,16 @@ class FleetService:
         with self.lock:
             c = self.cfg
             invite = self._pending()
-            clients = [{k: row[k] for k in ("id", "name", "role")} for row in c["clients"].values()]
+            clients = [{"id": row["id"], "name": row["name"], "role": row["role"],
+                        "scope": row.get("scope"), "expired": not fleet_access.active(row),
+                        "last_seen": self.seen.get(row["id"])} for row in c["clients"].values()]
+            servers = [{"id": s["id"], "name": s["name"]} for s in (self.store.servers() if self.store else [])]
             peers = [{k: row[k] for k in ("id", "name", "role", "address", "port")}
-                     for row in c["peers"].values()]
+                     for row in c["peers"].values() if row["id"] not in self.activating]
             return {"supported": self.supported, "sim": self.sim, "addresses": addresses, "peers": peers,
                     "host": {"enabled": c["enabled"], "address": c["address"], "port": c["port"],
-                             "online": self.listener is not None, "clients": clients,
+                             "online": self.listener is not None, "clients": clients, "servers": servers,
+                             "unsaved": self.unsaved, "pairing": bool(invite and invite.get("pending")),
                              "invite_until": invite["expires"] if invite else 0}}
 
     def _pending(self):
@@ -358,7 +390,32 @@ class FleetService:
             self.invitation = None
         return self.invitation
 
-    def invite(self, role):
+    def _scope(self, role, selection):
+        try:
+            return fleet_access.scope(self.store.servers(), role, selection)
+        except ValueError:
+            raise _error("invalid") from None
+
+    def restrict(self, identity, selection):
+        self._check()
+        with self.lock:
+            clients = self.cfg["clients"].copy()
+            row = clients.get(identity)
+            _require(row is not None and fleet_access.active(row), "missing", 404)
+            _require(isinstance(selection, dict))
+            role = "control" if selection.get("actions") else "read"
+            scope = self._scope(role, selection)
+            original = row.get("scope")
+            _require(all(fleet_access.visible(row, sid) and
+                         set(scope["actions"]) <= set(fleet_access.actions_for(row, sid))
+                         for sid in scope["servers"]), "denied", 403)
+            if original and original["expires"]:
+                scope["expires"] = min(original["expires"], scope["expires"] or original["expires"])
+            clients[identity] = {**row, "role": role, "scope": scope}
+            self._revoke(clients=clients)
+            return {"ok": True}
+
+    def invite(self, role, scope=None):
         self._check()
         _require(role in ROLES)
         with self.lock:
@@ -367,18 +424,21 @@ class FleetService:
             ident, key = secrets.token_hex(8), secrets.token_urlsafe(32)
             until = int(time.time()) + 300
             self.invitation = {"id": ident, "secret": key, "role": role, "expires": until,
+                               "scope": self._scope(role, scope),
                                "deadline": time.monotonic() + 300}
             addr, port = self.listener.server_address
-            return {"code": f"ASS1|{addr}|{port}|{role}|{ident}|{key}", "expires": until}
+            return {"code": f"ASS1|{addr}|{port}|{role}|{ident}|{key}", "expires": until,
+                    "scope": self.invitation["scope"]}
 
     def lookup(self, listener, identity):
         with self.lock:
-            if self.listener is not listener:
+            if listener is None or self.listener is not listener:
                 return None
             invite = self._pending()
             if invite and invite["id"] == identity:
                 return invite["secret"]
-            return self.cfg["clients"].get(identity, {}).get("secret")
+            row = self.cfg["clients"].get(identity)
+            return row["secret"] if row and fleet_access.active(row) else None
 
     def remove(self, group, ident):
         self._check()
@@ -386,10 +446,15 @@ class FleetService:
             items = self.cfg[group].copy()
             _require(ident in items, "missing", 404)
             del items[ident]
-            self._commit(**{group: items})
+            if group == "peers":
+                _require(ident not in self.activating, "busy", 409)
+                self._commit(peers=items)
+            else:
+                self._revoke(clients=items)
             if group == "clients":
                 self.jobs.pop(ident, None)
                 self.actions.pop(ident, None)
+                self.seen.pop(ident, None)
             return {"ok": True}
 
     def dispatch(self, listener, identity, secret, msg):
@@ -400,35 +465,58 @@ class FleetService:
             _require(current and secrets.compare_digest(current, secret), "denied", 403)
             invite = self._pending()
             if invite and identity == invite["id"]:
-                _require(set(msg) == {"op", "name", "instance", "role"} and msg["op"] == "pair"
+                if invite.get("pending"):
+                    if msg == {"op": "abort"}:
+                        self.invitation = None
+                        return {"ok": True}
+                    _require(msg == {"op": "activate"}, "denied", 403)
+                    clients = self.cfg["clients"].copy()
+                    _require(len(clients) < MAX_PCS, "busy", 409)
+                    _require(all(v["name"].casefold() != invite["name"].casefold() for v in clients.values()),
+                             "exists", 409)
+                    _require(set(invite["scope"]["servers"]) <= {s["id"] for s in self.store.servers()},
+                             "invite", 409)
+                    clients[identity] = {k: invite[k] for k in ("id", "name", "role", "scope", "secret")}
+                    self.invitation = None
+                    self._commit(clients=clients)
+                    _log.info("Fleet client paired (%s)", invite["role"])
+                    return {"ok": True}
+                _require(set(msg) == {"op", "name", "instance", "role"} and msg["op"] == "prepare"
                          and msg["role"] == invite["role"], "invite")
                 _require(msg["instance"] != self.cfg["instance"], "exists", 409)
                 _require(isinstance(msg["instance"], str) and re.fullmatch("[0-9a-f]{32}", msg["instance"]))
                 name = _name(msg["name"])
-                clients = self.cfg["clients"].copy()
+                clients = self.cfg["clients"]
                 _require(len(clients) < MAX_PCS, "busy", 409)
                 _require(all(v["name"].casefold() != name.casefold() for v in clients.values()), "exists", 409)
                 new_id = secrets.token_hex(8)
+                _require(new_id not in clients and new_id != identity, "busy", 409)
                 grant = {"id": new_id, "role": invite["role"], "secret": secrets.token_urlsafe(32)}
-                clients[new_id] = {**grant, "name": name}
-                self._commit(clients=clients)
-                self.invitation = None
-                _log.info("Fleet client paired (%s)", grant["role"])
+                # Consume the invitation immediately. This pending credential can
+                # only activate or abort, never read status or send commands.
+                self.invitation = {**grant, "pending": True, "name": name, "scope": invite["scope"],
+                                   "expires": min(invite["expires"], int(time.time()) + 45),
+                                   "deadline": min(invite["deadline"], time.monotonic() + 45)}
                 return grant
 
             row = self.cfg["clients"].get(identity)
-            _require(row is not None, "denied", 403)
+            _require(row is not None and fleet_access.active(row), "denied", 403)
+            self.seen[identity] = int(time.time())
             if msg == {"op": "status"}:
                 rows = []
                 for s in self.store.servers():
                     sid = s["id"]
+                    if not fleet_access.visible(row, sid):
+                        continue
                     rt = self.manager.runtime(sid)
                     rows.append(_server({"id": sid, "name": s["name"], "map": s["map"],
+                                         "allowed_actions": fleet_access.actions_for(row, sid),
                                          "state": rt.get("state"), "players": rt.get("players"),
                                          "max_players": rt.get("max_players") or s.get("player_slots"),
                                          "busy": self.manager.is_busy(sid) or self.backups.busy(sid)}))
                 return {"servers": rows, "version": __version__,
-                        "jobs": [_job(j) for j in self.jobs.get(identity, [])]}
+                        "jobs": [_job(j) for j in self.jobs.get(identity, [])
+                                 if fleet_access.visible(row, j.server_id)]}
             _require(row["role"] == "control", "denied", 403)
             _require(set(msg) == {"op", "action", "server_id", "confirm", "countdown_min", "nonce"}
                      and msg["op"] == "action")
@@ -440,6 +528,7 @@ class FleetService:
             _require(nonce not in recent and len(recent) < 60, "busy", 409)
             action = msg["action"]
             sid = msg["server_id"]
+            _require(action in fleet_access.actions_for(row, sid), "denied", 403)
             _require(any(s["id"] == sid for s in self.store.servers()), "missing", 404)
             _require(not (self.manager.is_busy(sid) or self.backups.busy(sid)), "busy", 409)
             _require(action == "backup" or self.manager.is_running(sid) == (action == "stop"), "busy", 409)
@@ -478,7 +567,7 @@ class FleetService:
             check_new()
         temp = {"id": identity, "address": host, "port": int(port), "secret": key}
         try:
-            grant = _rpc(temp, {"op": "pair", "name": client_name, "role": role, "instance": self.cfg["instance"]})
+            grant = _rpc(temp, {"op": "prepare", "name": client_name, "role": role, "instance": self.cfg["instance"]})
         except ApiError as exc:
             if exc.code == "fleet_denied":
                 raise _error("invite") from None
@@ -486,18 +575,49 @@ class FleetService:
         _require(grant.get("role") == role and isinstance(grant.get("id"), str)
                  and IDENTITY.fullmatch(grant["id"]), "invite")
         _key_bytes(grant.get("secret"))
-        with self.lock:
-            check_new()
-            peers = self.cfg["peers"].copy()
-            _require(grant["id"] not in peers, "exists", 409)
-            peers[grant["id"]] = {**temp, "name": name, "role": role, "id": grant["id"], "secret": grant["secret"]}
-            self._commit(peers=peers)
+        ident = grant["id"]
+        peer = {**temp, "name": name, "role": role, "id": ident, "secret": grant["secret"]}
+        try:
+            with self.lock:
+                check_new()
+                peers = self.cfg["peers"].copy()
+                _require(ident not in peers, "exists", 409)
+                peers[ident] = peer
+                self._commit(peers=peers)
+                self.activating.add(ident)
+        except ApiError:
+            try:
+                _rpc(peer, {"op": "abort"})
+            except ApiError:
+                pass  # The host also expires uncommitted credentials.
+            raise
+        try:
+            _require(_rpc(peer, {"op": "activate"}).get("ok") is True, "failed")
+        except ApiError as exc:
+            if exc.code in ("fleet_storage", "fleet_denied", "fleet_invite", "fleet_busy", "fleet_exists"):
+                with self.lock:
+                    if self.cfg["peers"].get(ident) == peer:
+                        peers = self.cfg["peers"].copy()
+                        del peers[ident]
+                        self._commit(peers=peers)
+                raise
+            # A lost acknowledgement is ambiguous. Retain the protected local
+            # credential rather than stranding a committed grant on the host.
+            try:
+                reply = _rpc(peer, {"op": "status"})
+                _require(isinstance(reply.get("servers"), list), "failed")
+            except ApiError:
+                raise _error("unconfirmed", 409) from None
+        finally:
+            with self.lock:
+                self.activating.discard(ident)
         return {"ok": True}
 
     def query(self, ident, action=None):
         self._check()
         with self.lock:
             peer = self.cfg["peers"].get(ident)
+            _require(ident not in self.activating, "busy", 409)
             _require(peer and _address(peer["address"], self.sim) and _port(peer["port"]), "missing", 404)
             if action is not None:
                 _require(peer["role"] == "control", "denied", 403)
@@ -534,6 +654,15 @@ def fleet_info(req):
     return services.require("fleet").describe()
 
 
+@route("POST", "/api/fleet/retry")
+def fleet_retry(req):
+    svc = services.require("fleet")
+    with svc.lock:
+        if svc.unsaved:
+            svc._commit()
+    return {"ok": True}
+
+
 @route("POST", "/api/fleet/host")
 def fleet_host(req):
     b = _body(req)
@@ -542,7 +671,13 @@ def fleet_host(req):
 
 @route("POST", "/api/fleet/invite")
 def fleet_invite(req):
-    return services.require("fleet").invite(_body(req).get("role"))
+    b = _body(req)
+    return services.require("fleet").invite(b.get("role"), b.get("scope"))
+
+
+@route("PATCH", "/api/fleet/clients/{id}")
+def fleet_restrict(req):
+    return services.require("fleet").restrict(req.params["id"], _body(req).get("scope"))
 
 
 @route("DELETE", "/api/fleet/invite")

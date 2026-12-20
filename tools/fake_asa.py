@@ -51,6 +51,10 @@ import threading
 import time
 from pathlib import Path
 
+if __name__ == "__main__" and not getattr(sys, "frozen", False):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import sim_guard  # noqa: E402
+
 CRASH_CODE = -1073741819   # 0xC0000005 EXCEPTION_ACCESS_VIOLATION
 NO_RESPONSE = "Server received, But no response!! \n "
 PLAYER_POOL = [
@@ -145,7 +149,7 @@ def resolve_root(switches: dict) -> Path:
     the real exe folder (<root>/ShooterGame/Binaries/Win64); else the cwd itself. Never a filesystem root."""
     explicit = switches.get("simroot") or switches.get("-root") or switches.get("root")
     if explicit and explicit is not True:
-        root = Path(str(explicit)).expanduser().resolve()
+        root = Path(str(explicit)).expanduser().absolute()
     else:
         cwd = Path.cwd().resolve()
         parts = [p.lower() for p in cwd.parts[-3:]]
@@ -184,6 +188,10 @@ class FakeServer:
         sw, uo = opts["switches"], opts["url_opts"]
         self.root = resolve_root(sw)
         self.map = opts["map"] or "TheIsland_WP"
+        alt = uo.get("altsavedirectoryname")
+        if any(value in (".", "..") or any(c in value for c in "/\\:") for value in (self.map, str(alt))):
+            raise sim_guard.ModeError()
+        sim_guard.check_install(self.root, True, claim=True)
         self.session = str(uo.get("sessionname") or "ARK #123456")
         self.port = int(sw.get("port") or 7777)
         # The simulator never needs LAN exposure, even for an ordinary test session.
@@ -195,11 +203,15 @@ class FakeServer:
         self.saved = self.root / "ShooterGame" / "Saved"
         self.cfg_dir = self.saved / "Config" / "WindowsServer"
         gus = self.cfg_dir / "GameUserSettings.ini"
+        sim_guard.plain(self.root, gus, self.cfg_dir / "Game.ini", self.saved / "Crashes")
         self.rcon_port = int(uo.get("rconport") or read_ini_value(gus, "ServerSettings", "RCONPort") or 27020)
         self.admin_pw = str(uo.get("serveradminpassword") or read_ini_value(gus, "ServerSettings",
                                                                              "ServerAdminPassword") or "")
-        alt = uo.get("altsavedirectoryname")
         self.save_dir = (self.saved / str(alt) / self.map) if alt else (self.saved / "SavedArks" / self.map)
+        sim_guard.plain(self.root, self.save_dir)
+        for folder in (self.save_dir, self.saved / "Logs"):
+            if folder.exists():
+                sim_guard.plain(self.root, *folder.iterdir())
         self.rng = random.Random(os.environ.get("FAKE_ASA_SEED") or None)
         self.t0 = time.time()
         self.lock = threading.RLock()
@@ -259,6 +271,7 @@ class FakeServer:
 
     # -------------------------------------------------------------------- files
     def _prepare_files(self):
+        sim_guard.check_install(self.root, True)
         self.cfg_dir.mkdir(parents=True, exist_ok=True)
         gus = self.cfg_dir / "GameUserSettings.ini"
         if not gus.exists():
@@ -284,6 +297,8 @@ class FakeServer:
     def save_world(self):
         self.log("Saving world...")
         time.sleep(env_f("FAKE_ASA_SAVE_S", 0.4))
+        sim_guard.check_install(self.root, True)
+        sim_guard.plain(self.root, self.ark, *(self.save_dir / f"{eos}.arkprofile" for eos in list(self.online)))
         con = sqlite3.connect(self.ark, timeout=10)
         try:
             con.execute("INSERT OR REPLACE INTO game VALUES (?, ?)", (b"SaveTime", str(time.time()).encode()))
@@ -545,7 +560,8 @@ class FakeServer:
         self.log("LogInit: OS: Windows 11 (fake), CPU: FakeCPU 8-Core")
         self.log(f"LogInit: Command Line: {_mask(raw)}")
         self.log("ARK Version: 101.27 (fake_asa)")
-        print(f"fake_asa: map={self.map} port={self.port} rcon={self.rcon_port} root={self.root}", flush=True)
+        if sys.stdout is not None:
+            print(f"fake_asa: map={self.map} port={self.port} rcon={self.rcon_port} root={self.root}", flush=True)
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             self.udp.bind((self.bind_address, self.port))
@@ -632,4 +648,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except sim_guard.ModeError:
+        sys.exit(8)

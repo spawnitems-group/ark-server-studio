@@ -1,22 +1,23 @@
 // Settings: Basics (curated essentials, presets, fun toggle) · All settings (searchable catalog) · INI files (raw editor).
 // Edits are only staged; a sticky save bar leads to a diff review (/settings/preview) before PUT. Typed values are never clamped.
+import {normalIni, reviewIni} from '../ini-review.js';
 import {DAMAGE_SETTING_ID} from '../brand.js';
 import {dmgPreview} from './dashboard.js';
 
 export const meta = {id: 'settings', scope: 'server', group: 'server', icon: 'sliders', titleKey: 'nav.settings', order: 10,
-  badge: (state, sid) => (staged.get(sid) && staged.get(sid).count() ? {text: '•', tone: 'changed'} : null)};
+  badge: (state, sid) => (staged.get(sid) && (staged.get(sid).count() || staged.get(sid).drafts.size) ? {text: '•', tone: 'changed'} : null)};
 
 // staged edits survive page switches (per server); cleared on save/discard
 const staged = new Map();
 function stageFor(sid) {
   if (!staged.has(sid)) {
-    const s = {values: {}, reset: new Set(), srv: {}, errors: {},
+    const s = {values: {}, drafts: new Map(), reset: new Set(), srv: {}, errors: {},
       count() { return Object.keys(this.values).length + this.reset.size + Object.keys(this.srv).length; }};
     staged.set(sid, s);
   }
   return staged.get(sid);
 }
-window.addEventListener('beforeunload', (e) => { for (const s of staged.values()) if (s.count()) { e.preventDefault(); e.returnValue = ''; return ''; } });
+window.addEventListener('beforeunload', (e) => { for (const s of staged.values()) if (s.count() || s.drafts.size) { e.preventDefault(); e.returnValue = ''; return ''; } });
 
 const PIX = {XPMultiplier: ['star', '#FCD34D'], TamingSpeedMultiplier: ['heart', '#FCA5A5'], HarvestAmountMultiplier: ['pick', '#A5B4FC'],
   BabyMatureSpeedMultiplier: ['dino', '#86EFAC'], EggHatchSpeedMultiplier: ['egg', '#FDE68A'], MatingIntervalMultiplier: ['heart', '#F9A8D4'],
@@ -113,7 +114,7 @@ export function mount(el, ctx) {
     ui.replace(tabsSlot, ui.tabs({value: tab, ariaLabel: t('settings.title'), onChange: (v) => { tab = v; limit = 60; syncUrl(); render(); tabsSlot.querySelector(`#tab-${v}`)?.focus(); }, tabs: [
       {id: 'basic', label: t('settings.tab.basic')},
       {id: 'all', label: t('settings.tab.all'), badge: count},
-      {id: 'ini', label: t('settings.tab.ini'), badge: t('settings.expert'), badgeTone: 'warn'}]}));
+      {id: 'ini', label: t('settings.tab.ini'), badge: st.drafts.size ? t('iniReview.pending') : t('settings.expert'), badgeTone: 'warn'}]}));
   }
   function syncUrl() {
     const p = new URLSearchParams();
@@ -423,41 +424,73 @@ export function mount(el, ctx) {
   }
 
   /* ---------- INI tab ---------- */
-  let iniWhich = 'gus';
+  let iniWhich = st.drafts.keys().next().value || 'gus', iniVersion = 0;
   async function renderIni() {
+    const version = ++iniVersion;
+    const which = iniWhich;
+    const url = `/api/servers/${enc(sid)}/ini/${which}`;
+    const current = () => !disposed && tab === 'ini' && iniVersion === version;
     ui.replace(body, ui.loading({lines: 8}));
     let info;
-    try { info = await api.get(`/api/servers/${enc(sid)}/ini/${iniWhich}`); } catch (e) { ui.replace(body, ui.errorState(e, renderIni)); return; }
-    if (disposed || tab !== 'ini') return;
-    const text = info.text ?? info.content ?? '';
+    try { info = await api.get(url); }
+    catch (e) { if (current()) ui.replace(body, ui.errorState(e, renderIni)); return; }
+    if (!current()) return;
+    const pending = st.drafts.get(which);
+    const target = pending?.target ?? info.target;
+    let base = pending?.base ?? normalIni(info.text ?? info.content);
     const editable = info.editable !== false && !running();
     const ta = h('textarea', {spellcheck: 'false', 'aria-label': t('settings.ini.editor', {file: iniWhich === 'gus' ? 'GameUserSettings.ini' : 'Game.ini'}), readonly: !editable, wrap: 'off'});
-    ta.value = text.replace(/\r\n/g, '\n');
+    ta.value = pending?.text ?? base;
     const ln = h('div', {class: 'ln', 'aria-hidden': 'true'});
     const paintLn = () => { const n = ta.value.split('\n').length; ln.textContent = Array.from({length: n}, (_, i) => i + 1).join('\n'); };
     paintLn();
-    let dirty = false;
-    const saveBtn = ui.button({label: t('settings.ini.save'), icon: 'save', variant: 'primary', disabled: true, onClick: async () => {
-      try {
-        const dry = await api.put(`/api/servers/${enc(sid)}/ini/${iniWhich}`, {text: ta.value.replace(/\n/g, '\r\n'), dry_run: true});
-        if (dry && dry.errors && dry.errors.length) { ui.toast({level: 'warn', title: t('settings.ini.has_errors'), text: dry.errors.map(x => x.text || x).slice(0, 3).join(' · ')}); }
-      } catch (e) { if (e.status !== 404 && e.status !== 405) { ui.errorToast(e); return; } }
-      const ok = await ui.confirm({title: t('settings.ini.confirm_title'), body: t('settings.ini.confirm_body'), risk: 'medium', confirmLabel: t('settings.ini.save')});
-      if (!ok) return;
-      try { await api.put(`/api/servers/${enc(sid)}/ini/${iniWhich}`, {text: ta.value.replace(/\n/g, '\r\n')}); dirty = false; saveBtn.setDisabled(true); ui.toast({level: 'success', text: t('settings.ini.saved')}); reloadData(); }
-      catch (e) { ui.errorToast(e); }
+    const updateDraft = () => {
+      const wasDirty = st.drafts.has(which);
+      const dirty = ta.value !== base;
+      if (dirty) st.drafts.set(which, {base, text:ta.value, target});
+      else st.drafts.delete(which);
+      if (dirty !== wasDirty) renderHead();
+      saveBtn.setDisabled(!dirty);
+      discardBtn.hidden = !dirty;
+      paintLn();
+    };
+    const discardBtn = ui.button({label:t('common.discard'), variant:'ghost', onClick:async () => {
+      if (!await ui.confirm({title:t('settings.ini.discard_title'), body:t('settings.ini.discard_body'),
+        confirmLabel:t('common.discard')})) return;
+      if (current()) { st.drafts.delete(which); renderHead(); renderIni(); }
     }});
-    ta.addEventListener('input', () => { paintLn(); dirty = true; saveBtn.setDisabled(false); });
+    discardBtn.hidden = !pending;
+    const saveBtn = ui.button({label:t('settings.ini.save'), icon:'save', variant:'primary', disabled:!pending, onClick:async () => {
+      if (!current() || !editable || !st.drafts.has(which)) return;
+      ta.readOnly = true;
+      discardBtn.setDisabled(true);
+      let submitted = ta.value;
+      try {
+        const saved = await reviewIni(ctx, url, base, submitted, (fresh, merged) => {
+          base = fresh;
+          ta.value = submitted = merged;
+          updateDraft();
+        }, target);
+        if (saved) {
+          if (st.drafts.get(which)?.text === submitted) st.drafts.delete(which);
+          ui.toast({level:'success', text:t('settings.ini.saved')});
+          if (!disposed) await reloadData();
+        }
+      } catch (e) { ui.errorToast(e); }
+      finally { ta.readOnly = !editable; discardBtn.setDisabled(false); }
+    }});
+    ta.addEventListener('input', updateDraft);
     ta.addEventListener('scroll', () => { ln.scrollTop = ta.scrollTop; });
     ta.addEventListener('keydown', (e) => { if (e.key === 'Tab' && !e.shiftKey && editable) { e.preventDefault(); document.execCommand('insertText', false, '\t'); } });
     const seg = ui.segmented({ariaLabel: t('settings.ini.file'), value: iniWhich, options: [{value: 'gus', label: 'GameUserSettings.ini'}, {value: 'game', label: 'Game.ini'}],
-      onChange: async (v) => { if (dirty && !(await ui.confirm({title: t('settings.ini.discard_title'), body: t('settings.ini.discard_body'), confirmLabel: t('common.discard')}))) { seg.set(iniWhich); return; } iniWhich = v; renderIni(); }});
+      onChange: v => { iniWhich = v; renderIni(); }});
     ui.replace(body,
       ui.banner({tone: 'warn', icon: 'code', title: t('settings.ini.expert_title'), text: t('settings.ini.expert_text')}),
       !editable ? ui.banner({tone: 'info', icon: 'lock', cls: 'mt12', title: t('settings.ini.readonly_title'), text: t('settings.ini.readonly_text'),
         actions: running() ? [ui.button({label: t('action.stop'), icon: 'stop', size: 'sm', onClick: () => actions.stop(sid)})] : []}) : null,
       h('div', {class: 'ini-toolbar mt16'}, seg, info.path ? h('span', {class: 'hint mono-s ellipsis grow', title: info.path}, info.path) : h('span', {class: 'grow'}),
-        info.path ? ui.copyButton(info.path, {ariaLabel: t('settings.ini.copy_path')}) : null, editable ? saveBtn : null),
+        info.path ? ui.copyButton(info.path, {ariaLabel: t('settings.ini.copy_path')}) : null, discardBtn, editable ? saveBtn : null),
+      pending ? h('p', {class:'hint'}, t('iniReview.resume')) : null,
       h('div', {class: 'ini-editor'}, ln, ta),
       h('p', {class: 'hint mt8'}, t('settings.ini.lossless')));
   }
@@ -543,7 +576,7 @@ export function mount(el, ctx) {
     const n = (res && res.changes ? res.changes.length : Object.keys(vals).length + reset.length) + Object.keys(srvPatch).length;
     ui.toast({level: 'success', title: t('settings.saved_n', {count: n}), text: running() ? (when === 'now' ? t('settings.restarting_5') : t('settings.applies_next_restart')) : t('settings.applies_next_start'),
       action: res && res.saved !== false ? {label: t('common.undo'), onClick: async () => {
-        try { await api.post(`/api/servers/${enc(sid)}/settings/undo`, {}); ui.toast({level: 'info', text: t('common.undone')}); reloadData(); } catch (e) { ui.errorToast(e); }
+        try { await api.post(`/api/servers/${enc(sid)}/settings/undo`, {ts:res.undo_ts}); ui.toast({level: 'info', text: t('common.undone')}); reloadData(); } catch (e) { ui.errorToast(e); }
       }} : null});
     for (const w of (res && res.warnings) || []) ui.toast({level: 'warn', text: typeof w === 'string' ? w : (w.text || t(w.key, w.params || {}))});
     if (when === 'now' && running()) {
@@ -563,7 +596,7 @@ export function mount(el, ctx) {
       ui.button({label: i === 0 ? t('settings.undo_last') : t('settings.restore_this'), size: 'sm', variant: i === 0 ? 'primary' : 'secondary', onClick: async () => {
         const ok = i === 0 || await ui.confirm({title: t('settings.restore_confirm'), body: t('settings.restore_confirm_body'), risk: 'medium'});
         if (!ok) return;
-        try { await api.post(`/api/servers/${enc(sid)}/settings/undo`, x.index != null ? {index: x.index} : {}); m.close(); ui.toast({level: 'success', text: t('settings.restored')}); reloadData(); }
+        try { await api.post(`/api/servers/${enc(sid)}/settings/undo`, x.index != null ? {index: x.index, ts: x.ts} : {}); m.close(); ui.toast({level: 'success', text: t('settings.restored')}); reloadData(); }
         catch (e) { ui.errorToast(e); }
       }}))))
       : ui.empty({icon: 'history', title: t('settings.history_empty'), text: t('settings.history_empty_text')});

@@ -2,6 +2,7 @@
 // delete, download, retention settings and backup folder.
 import {trialActionsFor} from './backup_trial.js';
 import {modComparison, openModComparison} from './backup_mods.js';
+import {playerRecovery, restoreLog} from './backup_players.js';
 import {
   pageRoot, pageHead, banner, stat, busy, rt, isRunning, fill, listOf, forMe, fmt, tx, table, jobOf, activeJobs, debounce, srv, mapName,
 } from './b_common.js';
@@ -12,6 +13,7 @@ const LABEL_ICON = { auto: 'clock', scheduled: 'cal', manual: 'save', 'pre-updat
 const LABEL_TONE = { auto: 'neutral', scheduled: 'neutral', manual: 'accent', 'pre-update': 'info', 'pre-restore': 'warn', 'on-stop': 'neutral' };
 const FILTERS = { all: () => true, manual: (b) => b.label === 'manual', auto: (b) => ['auto', 'scheduled', 'on-stop'].includes(b.label), safety: (b) => ['pre-update', 'pre-restore'].includes(b.label) };
 const EVERY = [0, 30, 60, 120, 180, 240, 360, 720, 1440];
+const JOB_KINDS = ['backup', 'restore', 'restore_player', 'backup_verify'];
 
 export function mount(el, ctx) {
   const { ui, t, api } = ctx;
@@ -23,10 +25,14 @@ export function mount(el, ctx) {
   let jobId = null;
   const watched = new Set();
   const reportHost = ui.h('div', { class: 'bk-report', 'aria-live': 'polite' });
+  const historyHost = ui.h('div');
+  const profiles = playerRecovery(ctx, { backups: () => data?.backups || [], onJob: trackJob });
+  const playerBtn = ui.button({ label: t('backups.player.entry'), icon: 'users', variant: 'secondary',
+    disabled: true, onClick: () => profiles.open() });
 
   const settingsBtn = ui.button({ label: t('backups.settings'), icon: 'cog', variant: 'secondary', onClick: () => settingsModal() });
   const nowBtn = ui.button({ label: t('backups.now'), icon: 'plus', variant: 'primary', onClick: () => backupNow() });
-  el.appendChild(pageHead(ui, t('backups.title'), t('backups.lead'), [settingsBtn, nowBtn]));
+  el.appendChild(pageHead(ui, t('backups.title'), t('backups.lead'), [settingsBtn, playerBtn, nowBtn]));
 
   const jobHost = ui.h('div', { class: 'bk-job' });
   const statsHost = ui.h('div', { class: 'grid g4 bk-stats' });
@@ -34,7 +40,7 @@ export function mount(el, ctx) {
   const listHost = ui.h('div', { class: 'bk-list' });
   const listCard = ui.h('section', { class: 'card bk-card', 'aria-labelledby': 'bk-all-h' },
     ui.h('div', { class: 'card-h' }, ui.h('h3', { id: 'bk-all-h', text: t('backups.all') }), segHost), listHost);
-  el.append(jobHost, trialActions.panel, reportHost, statsHost, listCard);
+  el.append(jobHost, trialActions.panel, reportHost, statsHost, historyHost, listCard);
 
   fill(segHost, ui.segmented({
     ariaLabel: t('backups.filter.label'), size: 'sm', value: filter,
@@ -63,6 +69,14 @@ export function mount(el, ctx) {
   }
 
   function render() {
+    const available = !!data?.backups?.some(profiles.playable);
+    playerBtn.setDisabled(!available);
+    playerBtn.title = t(available ? 'backups.player.scope' : 'backups.player.none');
+    const log = restoreLog(ctx, data?.history, data?.backups,
+      (row, pid) => pid ? profiles.open(row, pid) : restoreWizard(row));
+    if (log && historyHost.firstChild?.open) log.open = true;
+    historyHost.hidden = !log;
+    fill(historyHost, log);
     renderStats();
     renderList();
     renderJob();
@@ -178,6 +192,7 @@ export function mount(el, ctx) {
     restore.title = b.recovery_only ? t('backup.error.recovery_only') : b.invalid ? t('backups.invalid') : t('backups.restore');
     const more = ui.button({ icon: 'more', size: 'sm', variant: 'ghost', ariaLabel: t('backups.more', { date: fmt.dateTime(b.ts) }) });
     more.addEventListener('click', () => ui.menu(more, [
+      { label: t('backups.player.entry'), icon: 'users', disabled: !profiles.playable(b), onClick: () => profiles.open(b) },
       ...trialActions(b),
       { label: t('backups.mods.title'), icon: 'puzzle', onClick: () => openModComparison(ctx, b) },
       { label: t('backups.download'), icon: 'download', onClick: () => doDownload(b) },
@@ -207,6 +222,21 @@ export function mount(el, ctx) {
         t(ok ? 'backups.check.limit' : 'backups.check.retry')) }));
   }
 
+  function showRestoreReport(result = {}) {
+    const { pre_restore_backup: pre, pre_recovery_only: recovery, start_status: status, preserved_entries: count } = result;
+    const warn = status === 'failed' || status === 'timeout';
+    const player = result.player_id;
+    const title = player ? t(result.action === 'remove' ? 'backup.player.undone' : 'backup.player.done')
+      : warn ? t('backup.error.start_failed') : t(status === 'online' ? 'backups.rs.online' : 'backups.rs.stopped');
+    const message = [count ? t('backups.rs.preserved', { n: count }) : '',
+      recovery ? t(player ? 'backups.player.emptySaved' : 'backups.check.preserved')
+        : pre ? t(player ? 'backups.player.undoHint' : 'backups.toast.undoHint') : ''].filter(Boolean).join(' ');
+    const undo = pre && !recovery && ui.button({ label: t('backups.undoRestore'), variant: 'secondary',
+      size: 'sm', icon: 'undo', onClick: () => undoRestore(pre, player) });
+    const close = ui.button({ label: t('b.close'), size: 'sm', variant: 'ghost', onClick: () => fill(reportHost) });
+    fill(reportHost, banner(ui, { tone: warn || recovery ? 'warn' : 'ok', title, text: message, actions: [undo, close] }));
+  }
+
   // ---------- jobs
   function trackJob(job) {
     if (disposed || watched.has(job.id)) return;
@@ -224,19 +254,15 @@ export function mount(el, ctx) {
       if (j.kind === 'backup_verify') {
         if (j.state !== 'cancelled') showReport(j);
       } else if (j.state === 'done') {
-        if (j.kind === 'restore') {
-          const pre = j.result && j.result.pre_restore_backup;
-          if (j.result?.pre_recovery_only) ui.toast({ level: 'warn', text: t('backups.check.preserved') });
-          else if (pre) ui.toast({ level: 'info', text: t('backups.toast.undoHint'), action: { label: t('backups.undoRestore'), onClick: () => undoRestore(pre) } });
-        } // backup success: the backend already sends a localized toast
+        if (j.kind === 'restore' || j.kind === 'restore_player') showRestoreReport(j.result);
       } else if (j.state === 'failed') {
-        ui.toast({ level: 'error', title: j.kind === 'restore' ? t('backups.toast.restoreFailed') : t('backups.toast.failed'), text: tx(t, j.error_key, j.result?.params || j.params, j.error || '') });
+        ui.toast({ level: 'error', title: j.kind === 'restore' || j.kind === 'restore_player' ? t('backups.toast.restoreFailed') : t('backups.toast.failed'), text: tx(t, j.error_key, j.result?.params || j.params, j.error || '') });
       }
     });
   }
   function renderJob() {
     if (!jobId) {
-      const act = activeJobs(ctx, ['backup', 'restore', 'backup_verify']).find((x) => !watched.has(x.id));
+      const act = activeJobs(ctx, JOB_KINDS).find((x) => !watched.has(x.id));
       if (act) { trackJob(act); return; }
       fill(jobHost); nowBtn.setDisabled(false); return;
     }
@@ -275,9 +301,40 @@ export function mount(el, ctx) {
     note.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('.modal .btn-primary')?.click(); } });
   }
 
-  function restoreWizard(b) {
+  function restoreOptions(preview, opts, resetAck) {
+    const { h } = ui;
+    const group = h('div', { class: 'bkm stack gap8' });
+    const cell = (label, value) => h('div', { class: 'bkm-state' },
+      h('div', { class: 'bkm-label', text: label }),
+      value == null ? t('backups.rs.hidden') : String(value));
+    for (const part of ['config', 'cluster']) {
+      const state = preview[part];
+      if (!state) continue;
+      const help = [state.blocked ? t(state.blocked) : t('backups.rs.' + part + 'Hint'),
+        state.others?.length ? t('backups.rs.shared', { names: state.others.join(', ') }) : '',
+        state.overrides ? t('backups.rs.overrides', { n: state.overrides }) : ''].filter(Boolean).join(' ');
+      group.appendChild(ui.switchRow({ label: t('backups.rs.' + part), help, checked: false, disabled: !!state.blocked,
+        onChange: (v) => { opts[part] = v; resetAck(); } }));
+      if (!state.total) continue;
+      const summary = t('backups.rs.changes', { n: state.total });
+      group.appendChild(h('details', { class: 'bkm-details' }, h('summary', { text: summary }),
+        h('ul', { class: 'bkm-list', tabindex: '0', 'aria-label': summary },
+          state.changes.map(row => h('li', { class: 'bkm-row' },
+            h('strong', { class: 'bkm-id', text: row.key }),
+            cell(t('backups.rs.current'), row.before), cell(t('backups.rs.restored'), row.after))),
+          state.total > state.changes.length ? h('li', { class: 'hint', text: t('backups.rs.more', {
+            n: state.total - state.changes.length }) }) : null)));
+    }
+    return group;
+  }
+
+  async function restoreWizard(b) {
+    let preview;
+    try { preview = await api.get(`/api/backups/${encodeURIComponent(b.id)}/restore-preview`); }
+    catch (e) { if (!disposed) ui.errorToast(e); return; }
+    if (disposed) return;
     const r = rt(ctx);
-    const running = isRunning(r);
+    const running = preview.running;
     const players = (r && r.players) || 0;
     const lostS = Math.max(0, Date.now() / 1000 - (fmt.toMs(b.ts) || Date.now()) / 1000);
     const opts = { config: false, cluster: false, leaveStopped: false, countdown: running && players ? 5 : running ? 1 : 0, ack: false };
@@ -296,8 +353,7 @@ export function mount(el, ctx) {
         finalStep.textContent = t(v ? 'backups.rs.step3Stopped' : 'backups.rs.step3Running', { date: fmt.dateTime(b.ts) });
       },
     }));
-    if (b.has_config !== false) extra.appendChild(ui.switchRow({ label: t('backups.rs.config'), help: t('backups.rs.configHint'), checked: false, onChange: (v) => { opts.config = v; } }));
-    if (b.has_cluster) extra.appendChild(ui.switchRow({ label: t('backups.rs.cluster'), help: t('backups.rs.clusterHint'), checked: false, onChange: (v) => { opts.cluster = v; } }));
+    extra.appendChild(restoreOptions(preview, opts, resetAck));
     if (running) {
       extra.appendChild(ui.h('div', { class: 'field' }, ui.h('div', { class: 'lbl', id: 'bk-cd-l', text: t('backups.rs.warn') }),
         ui.segmented({ labelledby: 'bk-cd-l', size: 'sm', value: opts.countdown, options: [0, 1, 5, 15].map((m) => ({ value: m, label: m ? t('backups.rs.min', { n: m }) : t('backups.rs.noWarn') })), onChange: (v) => { opts.countdown = v; } })));
@@ -305,7 +361,14 @@ export function mount(el, ctx) {
     let okBtn, modsReady = false;
     const syncConfirm = () => okBtn?.setDisabled(!opts.ack || !modsReady);
     const mods = modComparison(ctx, b, { onReady: (ready) => { modsReady = ready; syncConfirm(); } });
-    const ack = ui.checkbox({ label: t('backups.rs.ack', { time: fmt.duration(lostS) }), onChange: (v) => { opts.ack = v; syncConfirm(); } });
+    const ack = ui.h('div');
+    function resetAck() {
+      opts.ack = false;
+      fill(ack, ui.checkbox({ label: t('backups.rs.ack', { time: fmt.duration(lostS) }),
+        onChange: (v) => { opts.ack = v; syncConfirm(); } }));
+      syncConfirm();
+    }
+    resetAck();
     const body = ui.h('div', { class: 'stack gap12 bk-restore' }, steps, info, mods.host, extra, ack);
     const m = ui.modal({
       title: t('backups.rs.title', { date: fmt.dateTime(b.ts) }),
@@ -319,7 +382,7 @@ export function mount(el, ctx) {
           if (!await mods.confirm() || !opts.ack || disposed) return false;
           const parts = ['saves', ...(opts.config ? ['config'] : []), ...(opts.cluster ? ['cluster'] : [])];
           const res = await api.post(`/api/backups/${encodeURIComponent(b.id)}/restore`,
-            { server_id: sid, stop: running, countdown_min: running ? opts.countdown : 0, parts, confirm: true,
+            { server_id: sid, stop: running, countdown_min: running ? opts.countdown : 0, parts, confirm: true, preview_token: preview.token,
               ...(opts.leaveStopped ? { start_after: false } : {}) });
           const j = jobOf(res);
           if (j) trackJob(j); else load(true);
@@ -332,11 +395,13 @@ export function mount(el, ctx) {
     syncConfirm();
   }
 
-  async function undoRestore(prePath) {
+  async function undoRestore(prePath, playerId) {
     await load(true);
+    if (disposed) return;
     const name = String(prePath).split(/[\\/]/).pop().replace(/\.zip$/, '');
     const b = (data && data.backups || []).find((x) => String(x.id).endsWith(name) || x.file === name + '.zip');
-    if (b) restoreWizard(b);
+    if (b && playerId) profiles.open(b, playerId);
+    else if (b) restoreWizard(b);
     else ui.toast({ level: 'warn', text: t('backups.toast.undoMissing') });
   }
 
@@ -426,14 +491,25 @@ export function mount(el, ctx) {
   const unsub = ctx.store.subscribe((state, reason) => { if (reason === 'job' && !jobId) renderJob(); });
   const tick = setInterval(() => { if (data && !document.hidden) renderStats(); }, 30000);
   render();
-  load();
+  let previewId;
+  try {
+    const key = 'studio.restorePreview.' + sid;
+    const requested = sessionStorage.getItem(key);
+    if (requested) sessionStorage.removeItem(key);
+    previewId = requested;
+  } catch { /* No storage access: open the ordinary backup list. */ }
+  load().then(() => {
+    if (!previewId || disposed || !data) return;
+    const b = data.backups.find(row => row.id === previewId && !row.invalid && !row.recovery_only);
+    if (b) restoreWizard(b);
+  });
 
   return {
-    unmount() { disposed = true; trialActions.dispose(); unsub && unsub(); clearInterval(tick); reload.cancel(); },
+    unmount() { disposed = true; profiles.dispose(); trialActions.dispose(); unsub && unsub(); clearInterval(tick); reload.cancel(); },
     onEvent(ev) {
       if (!forMe(ev, ctx)) return;
       if (ev.type === 'backup') reload();
-      else if (ev.type === 'job' && ev.data && ['backup', 'restore', 'backup_verify'].includes(ev.data.kind) && ['done', 'failed'].includes(ev.data.state)) reload();
+      else if (ev.type === 'job' && ev.data && JOB_KINDS.includes(ev.data.kind) && ['done', 'failed'].includes(ev.data.state)) reload();
       else if (ev.type === 'config') reload();
     },
   };

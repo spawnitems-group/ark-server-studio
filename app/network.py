@@ -181,6 +181,12 @@ def _trim_entry(e: dict) -> dict:
     return out
 
 
+def _name_matches(entry: dict, expected: str) -> bool:
+    session = _norm_name(entry.get("SessionName"))
+    return bool(expected) and (_norm_name(entry.get("Name")) == expected or session == expected
+                              or (session.startswith(expected + " - (v") and session.endswith(")")))
+
+
 def _norm_name(s: Any) -> str:
     return re.sub(r"\s+", " ", str(s or "")).strip().lower()
 
@@ -713,11 +719,12 @@ class NetworkService:
         session = srv.get("session_name") or srv.get("name") or ""
         want_name = _norm_name(session)
         pub = self.public_ip()
+        requested_at = time.time()
         with self._listing_lock:          # concurrent callers wait for one download
             c = self._listing
             fresh = c and time.time() - c.get("at", 0) < self.LISTING_TTL
             covered = c and want_name in c.get("names", ()) and (not pub or (pub, port) in c.get("ipports", ()))
-            if force or not fresh or not covered:
+            if not fresh or not covered or (force and c["at"] < requested_at):
                 names, ipports = self._wanted()
                 names.add(want_name)
                 if pub:
@@ -731,6 +738,9 @@ class NetworkService:
                             "error": "Could not download the official server list. Try again in a minute.",
                             "detail": str(e)[:200]}
         entry = c["by_ipport"].get((pub, port)) if pub else None
+        mismatch = bool(entry and not _name_matches(entry, want_name))
+        if mismatch:
+            entry = None
         named = c["by_name"].get(want_name, [])
         match = "ip_port" if entry else None
         if not entry and named:
@@ -744,7 +754,11 @@ class NetworkService:
             running = bool(self.manager.is_running(sid)) if self.manager is not None else None
         except Exception:  # noqa: BLE001
             pass
-        res = {"listed": entry is not None, "match": match, "entry": entry, "checked_at": c["at"],
+        # The public list can still contain a previous host on the same port.
+        # Missing public IPv4 or a conflicting name gives no reliable verdict.
+        verified = bool(pub and c["total"] and (entry or not mismatch))
+        res = {"listed": (entry is not None) if verified else None, "name_mismatch": mismatch and not entry,
+               "match": match, "entry": entry, "checked_at": c["at"],
                "public_ip": pub, "port": port, "session_name": session, "running": running,
                "same_name_elsewhere": len(others), "same_name_examples": others[:3],
                "same_ip_other_ports": [e for e in c["same_ip"] if e.get("Port") != port][:5],

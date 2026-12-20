@@ -10,9 +10,9 @@ export const meta = {
   },
 };
 
-const KINDS = ['restart', 'backup', 'update', 'stop', 'start', 'broadcast', 'rcon'];
-const KIND_ICON = { restart: 'restart', backup: 'archive', update: 'pkg', stop: 'stop', start: 'play', broadcast: 'send', rcon: 'terminal' };
-const KIND_TL = { restart: 'r', stop: 'r', backup: 'b', update: 'u', start: 'u', broadcast: 'm', rcon: 'm' };
+const KINDS = ['restart', 'backup', 'trial', 'update', 'stop', 'start', 'broadcast', 'rcon'];
+const KIND_ICON = { restart: 'restart', backup: 'archive', trial: 'shield', update: 'pkg', stop: 'stop', start: 'play', broadcast: 'send', rcon: 'terminal' };
+const KIND_TL = { restart: 'r', stop: 'r', backup: 'b', trial: 'b', update: 'u', start: 'u', broadcast: 'm', rcon: 'm' };
 const WARNABLE = new Set(['restart', 'stop', 'update']);
 const EVERY_OPTS = [15, 30, 60, 120, 180, 240, 360, 480, 720, 1440];
 const CD_OPTS = [0, 1, 5, 10, 15, 30];
@@ -268,24 +268,27 @@ export function mount(el, ctx) {
     return [
       { id: 'restart', title: t('schedules.tpl.restart'), desc: t('schedules.tpl.restartDesc'), s: { kind: 'restart', at: '05:00', every_min: null, days: DAY_ORDER.slice(), countdown_min: 15, only_if_empty: false, label: t('schedules.tpl.restartLabel') } },
       { id: 'backup', title: t('schedules.tpl.backup'), desc: t('schedules.tpl.backupDesc'), s: { kind: 'backup', at: null, every_min: 120, days: DAY_ORDER.slice(), countdown_min: 0, only_if_empty: false, label: t('schedules.tpl.backupLabel') } },
+      { id: 'trial', title: t('schedules.tpl.trial'), desc: t('schedules.tpl.trialDesc'), s: { kind: 'trial', at: '04:00', every_min: null, days: [2], countdown_min: 0, only_if_empty: true, label: t('schedules.tpl.trial') } },
       { id: 'update', title: t('schedules.tpl.update'), desc: t('schedules.tpl.updateDesc'), s: { kind: 'update', at: null, every_min: 30, days: DAY_ORDER.slice(), countdown_min: 15, only_if_empty: false, label: t('schedules.tpl.updateLabel') } },
       { id: 'custom', title: t('schedules.tpl.custom'), desc: t('schedules.tpl.customDesc'), s: { kind: 'restart', at: '04:00', every_min: null, days: DAY_ORDER.slice(), countdown_min: 5, only_if_empty: false, label: '' } },
     ];
   }
   async function addTemplate(tp) {
+    if (tp.id === 'trial') return editor(null, tp);
     try { await saveList([...(list || []), { ...tp.s, id: genId(), enabled: true, command: '' }], t('schedules.toast.added', { name: tp.s.label || tp.title })); }
     catch (e) { ui.errorToast(e); }
   }
   const genId = () => 'j_' + Math.random().toString(16).slice(2, 10);
 
-  function editor(index) {
+  function editor(index, template = null) {
     const isNew = index == null;
     const orig = isNew ? null : list[index];
-    const st = isNew ? { ...templates()[0].s, days: DAY_ORDER.slice(), id: genId(), enabled: true, command: '' }
+    const seed = template || templates()[0];
+    const st = isNew ? { ...seed.s, days: seed.s.days.slice(), id: genId(), enabled: true, command: '' }
       : { days: DAY_ORDER.slice(), countdown_min: 0, command: '', label: '', ...orig, days: Array.isArray(orig.days) && orig.days.length ? orig.days.slice() : DAY_ORDER.slice() };
     let mode = st.every_min ? 'every' : 'at';
     const times = [st.at || '05:00'];
-    let tplId = isNew ? 'restart' : null;
+    let tplId = isNew ? seed.id : null;
     const body = ui.h('div', { class: 'stack gap16 sc-editor' });
     const summary = ui.h('div', { class: 'sc-summary', 'aria-live': 'polite' });
     let cmdF = null;
@@ -298,7 +301,7 @@ export function mount(el, ctx) {
             options: templates().map((tp) => ({ value: tp.id, title: tp.title, desc: tp.desc })),
             onChange: (v) => { tplId = v; const tp = templates().find((x) => x.id === v); Object.assign(st, tp.s, { days: tp.s.days.slice() }); mode = st.every_min ? 'every' : 'at'; times.length = 0; times.push(st.at || '05:00'); build(); } })));
       }
-      const kindSel = ui.select({ options: KINDS.map((k) => ({ value: k, label: kindName(k) })), value: st.kind, onChange: (v) => { st.kind = v; tplId = 'custom'; build(); } });
+      const kindSel = ui.select({ options: KINDS.map((k) => ({ value: k, label: kindName(k) })), value: st.kind, onChange: (v) => { st.kind = v; if (v === 'trial') st.only_if_empty = true; tplId = 'custom'; build(); } });
       const labelIn = ui.input({ value: st.label || '', placeholder: kindName(st.kind), maxlength: 60, onInput: (v) => { st.label = v; upd(); } });
       body.appendChild(ui.h('div', { class: 'grid g2 sc-g' },
         ui.field({ label: t('schedules.ed.what'), input: kindSel, help: t('schedules.kindHelp.' + st.kind) }),
@@ -338,8 +341,9 @@ export function mount(el, ctx) {
           ui.h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'sc-days-l' }, dayBtns),
           ui.h('div', { class: 'row gap4 wrap sc-dayq' }, quick(t('schedules.ed.everyDay'), DAY_ORDER), quick(t('schedules.ed.weekdays'), [0, 1, 2, 3, 4]), quick(t('schedules.ed.weekends'), [5, 6]))));
       } else {
-        if (!EVERY_OPTS.includes(st.every_min)) st.every_min = st.kind === 'update' ? 30 : 120;
-        const evSel = ui.select({ options: EVERY_OPTS.map((m) => ({ value: m, label: t('schedules.ed.everyOpt', { time: fmt.duration(m * 60) }) })), value: st.every_min, onChange: (v) => { st.every_min = Number(v); upd(); } });
+        const intervals = st.kind === 'trial' ? EVERY_OPTS.filter(m => m >= 360) : EVERY_OPTS;
+        if (!intervals.includes(st.every_min)) st.every_min = st.kind === 'trial' ? 1440 : st.kind === 'update' ? 30 : 120;
+        const evSel = ui.select({ options: intervals.map((m) => ({ value: m, label: t('schedules.ed.everyOpt', { time: fmt.duration(m * 60) }) })), value: st.every_min, onChange: (v) => { st.every_min = Number(v); upd(); } });
         body.appendChild(ui.field({ label: t('schedules.ed.interval'), input: evSel, help: st.kind === 'backup' ? t('schedules.ed.intervalBackup') : null }));
       }
       if (WARNABLE.has(st.kind)) {
@@ -349,6 +353,8 @@ export function mount(el, ctx) {
           ui.field({ label: t('schedules.ed.warn'), input: cdSel, help: t('schedules.ed.warnHelp') }),
           ui.h('div', { class: 'sc-empty-sw' }, ui.switchRow({ label: t('schedules.ed.ifEmpty'), help: t('schedules.ed.ifEmptyHelp'), checked: !!st.only_if_empty, onChange: (v) => { st.only_if_empty = v; upd(); } }))));
       }
+      if (st.kind === 'trial') body.appendChild(banner(ui, {tone:'info', text:t('schedules.ed.trialNote')}));
+      if (st.kind === 'trial') body.appendChild(ui.switchRow({label:t('schedules.ed.ifEmpty'), help:t('schedules.ed.trialEmpty'), checked:!!st.only_if_empty, onChange:v => { st.only_if_empty = v; upd(); }}));
       body.appendChild(summary);
       if (st.kind === 'update') body.appendChild(banner(ui, { tone: 'info', text: t('schedules.ed.updateNote') }));
       upd();
@@ -378,7 +384,7 @@ export function mount(el, ctx) {
         if (!st.days.length) { ui.toast({ level: 'warn', text: t('schedules.ed.noDays') }); return false; }
       }
       const baseS = { ...st, command: st.kind === 'rcon' || st.kind === 'broadcast' ? String(st.command || '').trim() : '', label: String(st.label || '').trim() };
-      if (!WARNABLE.has(st.kind)) { baseS.countdown_min = 0; baseS.only_if_empty = false; }
+      if (!WARNABLE.has(st.kind)) { baseS.countdown_min = 0; if (st.kind !== 'trial') baseS.only_if_empty = false; }
       const entries = mode === 'every' ? [{ ...baseS, at: null, every_min: st.every_min }]
         : [...new Set(times)].map((tm, i) => ({ ...baseS, id: i === 0 ? baseS.id : genId(), at: tm, every_min: null }));
       const next = isNew ? [...list, ...entries] : list.flatMap((x, j) => (j === index ? entries : [x]));

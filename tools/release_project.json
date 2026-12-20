@@ -37,5 +37,6 @@
   "version_regex": "^__version__\\s*=\\s*[\"']([\\w.\\-]+)[\"']",
   "version_prefix": "v",
   "require_github": true,
+  "publish_after_scan": true,
   "require_scan": true
 }

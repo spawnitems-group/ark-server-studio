@@ -178,6 +178,60 @@ class Api(unittest.TestCase):
         self.assertEqual(cm.exception.status, 404)
 
     # -------------------------------------------------------------- raw INI
+    def test_merge_and_preview_revision(self):
+        path = f"/api/servers/{self.sid}/ini/gus"
+        basis = "[ServerSettings]\nXPMultiplier=2\nTamingSpeedMultiplier=3\n"
+        self.call("PUT", path, {"text": basis})
+        file = Path(self.call("GET", path)["path"])
+        other = basis.replace("Multiplier=3", "Multiplier=5") + "; changed on disk\n"
+        file.write_bytes(other.encode())
+        req = {"base": basis, "text": basis.replace("Multiplier=2", "Multiplier=4")}
+        preview = self.call("PUT", path, dict(req, dry_run=True))
+        self.assertTrue(preview["external"])
+        self.assertEqual(preview["merged"], 1)
+        self.assertEqual(preview["revision"], self.call("GET", path)["revision"])
+        self.assertEqual(file.read_bytes(), other.encode())
+        req["revision"] = preview["revision"]
+        self.assertTrue(self.call("PUT", path, req)["saved"])
+        self.assertEqual(file.read_bytes(), other.replace("Multiplier=2", "Multiplier=4").encode())
+        self.assertEqual(self.install()["settings"][GUS + "TamingSpeedMultiplier"], 5)
+        with self.assertRaises(ApiError) as changed:
+            self.call("PUT", path, req)
+        self.assertEqual(changed.exception.status, 409)
+
+    def test_same_field_must_choose_then_recheck(self):
+        path = f"/api/servers/{self.sid}/ini/gus"
+        basis = "[ServerSettings]\nXPMultiplier=2\n"
+        self.call("PUT", path, {"text": basis.replace("2", "4")})
+        req = {"base": basis, "text": basis.replace("2", "8")}
+        plan = self.call("PUT", path, dict(req, dry_run=True))
+        self.assertFalse(plan["ok"])
+        self.assertEqual(plan["conflicts"][0]["line"], 2)
+        with self.assertRaises(ApiError):
+            self.call("PUT", path, dict(req, force=True, revision=plan["revision"]))
+        result = self.call("PUT", path, dict(req, choices={"2": "draft"}, revision=plan["revision"]))
+        self.assertEqual(result["merged"], 1)
+        self.assertEqual(self.install()["settings"][GUS + "XPMultiplier"], 8)
+
+    def test_disk_changes_during_history_and_store_failure(self):
+        from unittest.mock import patch
+        path = f"/api/servers/{self.sid}/ini/gus"
+        basis = "[ServerSettings]\nXPMultiplier=2\n"
+        self.call("PUT", path, {"text": basis})
+        file = Path(self.call("GET", path)["path"])
+        req = {"base": basis, "text": basis.replace("2", "8")}
+        req["revision"] = self.call("PUT", path, dict(req, dry_run=True))["revision"]
+        preserved = file.read_bytes()
+        with patch.object(services.store, "update", side_effect=OSError()), self.assertRaises(ApiError):
+            self.call("PUT", path, req)
+        self.assertEqual(file.read_bytes(), preserved)
+        self.assertEqual(self.install()["settings"][GUS + "XPMultiplier"], 2)
+        with patch.object(services.catalog, "history_push", side_effect=lambda *a: file.write_bytes(b"; newer\n")), \
+                self.assertRaises(ApiError) as changed:
+            self.call("PUT", path, req)
+        self.assertEqual(changed.exception.status, 409)
+        self.assertEqual(file.read_bytes(), b"; newer\n")
+
     def test_raw_ini(self):
         self.call("PUT", f"/api/servers/{self.sid}/settings", {"values": {"XPMultiplier": 2}})
         g = self.call("GET", f"/api/servers/{self.sid}/ini/gus")

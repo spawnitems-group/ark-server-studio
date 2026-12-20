@@ -1,5 +1,8 @@
 /* Fleet overview and its connection dialogs */
 .fleet-page { container-type:inline-size }
+.fleet-scope { display:grid; gap:10px; max-height:min(28vh,245px); overflow:auto; padding:12px; border:1px solid var(--border); border-radius:var(--r-lg); background:var(--bg-sunken) }
+.fleet-scope .check-l,.fleet-client .hint { overflow-wrap:anywhere; min-width:0 }
+.fleet-stack .fleet-row[hidden] { display:none }
 .fleet-page .page-head-t { flex:1 1 350px }
 .fleet-alert:not(:empty) { margin-bottom:16px }
 .fleet-grid:not([hidden]) { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(315px,1fr); align-items:start; gap:20px }

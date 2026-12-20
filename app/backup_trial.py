@@ -17,7 +17,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import backups, instance, opsutil as U, ports, services, winproc
+from . import backup_mods, backups, instance, opsutil as U, ports, services, sim_guard, winproc
 from .jobs import JobFailed
 from .web.router import ApiError, route
 
@@ -212,11 +212,13 @@ def _check_binding(pid, port):
             if owner == pid and socket.ntohs(local_port & 65535) in (port, port + 1):
                 if ip != socket.inet_pton(family, loopback):
                     raise _error("binding")
-                found = True
+                if socket.ntohs(local_port & 65535) == port:
+                    found = True
     return found
 
 
-def _run_process(job, paths, command, port, sim):
+def _run_process(job, paths, command, port, sim, *, stable_s=None):
+    stable_s = _STABLE_S if stable_s is None else stable_s
     # No shell, detached server, output capture or use of the live instance manager.
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     env = None
@@ -256,7 +258,7 @@ def _run_process(job, paths, command, port, sim):
                 if ready is None and instance.is_ready_line(line):
                     ready = elapsed
                     job.update(progress=93, step="trial.step.stable")
-            if ready is not None and elapsed - ready >= _STABLE_S:
+            if ready is not None and elapsed - ready >= stable_s:
                 if not bound:
                     raise _error("binding")
                 if proc.poll() is not None:
@@ -292,10 +294,15 @@ def _remove(path, identity, parent):
     raise _error("cleanup", folder=path.name)
 
 
-def _execute(job, svc, sid, archive, sim):
+def _execute(job, svc, sid, archive, sim, *, selection=None, source=None, unattended=False, only_empty=False):
     job.update(progress=1, step="trial.step.plan")
     plan, cfg, files, active, passive = _prepare(svc, sid, archive, sim, job.check_cancel)
     parent = Path(svc.data_dir).resolve()
+    if source is not None and source != fingerprint(svc, sid, archive):
+        raise _error("changed")
+    if unattended or selection is not None:
+        if not sim and (plan["available_mb"] is None or plan["available_mb"] < plan["ram_mb"] + 1024):
+            raise _error("memory")
     backups.check_disk_space(parent, plan["required_bytes"], 0, svc.disk_usage)
     job.check_cancel()
     temp = Path(tempfile.mkdtemp(prefix="trial-", dir=parent))
@@ -303,6 +310,9 @@ def _execute(job, svc, sid, archive, sim):
     try:
         staging = temp / "input"
         base = temp / "server"
+        if sim:
+            # Only the fresh trial directory may receive previously staged game data.
+            sim_guard.check_install(base, True, claim=True)
         paths = instance.ServerPaths.build({"map": cfg.map_id}, {"path": str(base)})
         job.update(progress=3, step="trial.step.verify")
 
@@ -321,6 +331,8 @@ def _execute(job, svc, sid, archive, sim):
         finally:
             lock.release()
         job.check_cancel()
+        if source is not None and source != fingerprint(svc, sid, archive):
+            raise _error("changed")
         _world(staging, paths, cfg.map_id)
         if sim:
             paths.binaries_dir.mkdir(parents=True)
@@ -336,16 +348,33 @@ def _execute(job, svc, sid, archive, sim):
             raise _error("changed")
         servers = svc.store.servers()
         available = _memory_mb()
-        if (available is not None and available < plan["ram_mb"]
-                and any(svc.manager.is_running(s["id"]) for s in servers)):
-            raise _error("memory")
+        if not sim and (unattended or selection is not None or any(
+                svc.manager.is_running(s["id"]) for s in servers)):
+            if available is None or available < plan["ram_mb"] + (1024 if unattended or selection is not None else 0):
+                raise _error("memory")
+        if source is not None and source != fingerprint(svc, sid, archive):
+            raise _error("changed")
+        if selection is not None:
+            required = instance.map_mod_id(cfg.map_id)
+            active = [mid for mid in active if mid == required or mid in selection]
+            passive = [mid for mid in passive if mid in selection]
         try:
             selected = ports.suggest(servers, prefer={"game": 30001 + secrets.randbelow(8000) * 2})
         except RuntimeError as exc:
             raise _error("ports") from exc
         command = _trial_args(paths, cfg.map_id, active, passive, selected, sim)
-        duration = _run_process(job, paths, command, selected["game"], sim)
-        result = {"file": archive.name, "sim": sim, "map": cfg.map_id, "mods": plan["mods"],
+        if only_empty and svc.manager.is_running(sid):
+            try:
+                svc.manager._confirm_empty([sid])
+            except JobFailed as exc:
+                raise _error("occupied") from exc
+        stability = {"stable_s": 30} if selection is not None and not sim else {}
+        try:
+            duration = _run_process(job, paths, command, selected["game"], sim, **stability)
+        finally:
+            if source is not None and not job.cancelled() and source != fingerprint(svc, sid, archive):
+                raise _error("changed")
+        result = {"file": archive.name, "sim": sim, "map": cfg.map_id, "mods": len(active) + len(passive),
                   "profiles": report["profiles"], "tribes": report["tribes"], "seconds": duration,
                   "game_port": selected["game"], "ready": True}
     finally:
@@ -355,14 +384,96 @@ def _execute(job, svc, sid, archive, sim):
     return result
 
 
-def _run(job, svc, sid, archive, sim):
+def fingerprint(svc, sid, archive):
+    """Pin map, mod order, archive and game build for a reproducible sequence of trials."""
+    import hashlib
+    srv = svc.store.server(sid)
+    install = svc.store.install(srv["install_id"])
+    root = Path(install["path"])
+    exe = root.joinpath(*instance.EXE_REL)
+    file_stamp = None
+    if exe.is_file():
+        stat_info = exe.stat()
+        file_stamp = (_identity(exe), stat_info.st_size, stat_info.st_mtime_ns)
+    fields = (srv["install_id"], str(root), install.get("buildid"), instance.effective_map(srv),
+              backup_mods.snapshot(srv, root), svc._archive_key(archive), file_stamp,
+              backups.read_manifest(archive))
+    return hashlib.sha256(repr(fields).encode("utf-8")).hexdigest()
+
+
+def latest(svc, sid):
+    """Only Studio backups for this server and map with a canonical nonempty world."""
+    cfg = svc.config_for(sid)
+    for row in svc.list(sid)["backups"]:
+        if row.get("invalid") or row.get("recovery_only") or row.get("label") == "pre-restore":
+            continue
+        owner, archive = svc.resolve(row["id"])
+        if owner != sid or svc._known_bad(archive):
+            continue
+        manifest = backups.read_manifest_safe(archive) or {}
+        if manifest.get("server_id") == sid and any(
+                f.get("path") == cfg.world_member and f.get("size", 0) > 0 for f in manifest.get("files", [])):
+            return row, archive
+    return None, None
+
+
+def busy():
+    with _START:
+        return _active is not None and _active.finished is None
+
+
+def submit(jobs, sid, kind, worker):
+    """A single machine-wide memory and disk budget across all Studio trial jobs."""
+    global _active
+    with _START:
+        if _active is not None and _active.finished is None:
+            raise U.OpsError(409, "trial_busy", "trial.error.busy")
+        _active = jobs.create(kind, server_id=sid, cancellable=True)
+        return jobs.run(_active, worker)
+
+
+def _run(job, svc, sid, archive, sim, **options):
     try:
-        return _execute(job, svc, sid, archive, sim)
+        return _execute(job, svc, sid, archive, sim, **options)
+    except sim_guard.ModeError as exc:
+        raise _error("install") from exc
     except backups.BackupError as exc:
         raise JobFailed(str(exc.key), exc.key, **exc.params) from exc
     except (OSError, KeyError, ValueError, U.OpsError, zipfile.BadZipFile) as exc:
         # Never include paths, raw logs or full launch commands in jobs exposed by the UI.
         raise _error("files") from exc
+
+
+def scheduled(svc, sid, *, only_empty=False):
+    """Run only a disposable copy. The scheduler thread must stay responsive."""
+    sim = bool(services.sim or getattr(svc.manager, "sim", False))
+    if not sim and os.name != "nt":
+        raise U.OpsError(409, "trial_windows", "trial.error.install")
+
+    def worker(job):
+        from . import maintenance
+        from .events import toast
+        try:
+            if only_empty and svc.manager.is_running(sid):
+                rt = U.runtime(svc.manager, sid)
+                if maintenance.occupancy(rt) != 0:
+                    raise _error("occupied")
+            row, archive = latest(svc, sid)
+            if not row:
+                raise _error("missing")
+            result = _run(job, svc, sid, archive, sim, source=fingerprint(svc, sid, archive),
+                          unattended=True, only_empty=only_empty)
+        except JobFailed as exc:
+            toast("warn", exc.key, "Scheduled trial failed. Check activity.", server_id=sid, **exc.params)
+            raise
+        except (OSError, KeyError, ValueError, U.OpsError, backups.BackupError) as exc:
+            toast("warn", "trial.error.files", "Could not read the backup.", server_id=sid)
+            raise _error("files") from exc
+        toast("success", "trial.schedule_ok", "Scheduled copy started successfully.", server_id=sid)
+        return {"ready": True, "seconds": result["seconds"], "mods": result["mods"],
+                "backup_ts": row["created_ts"], "sim": sim}
+
+    return submit(svc.jobs, sid, "scheduled_trial", worker)
 
 
 def _selection(bid):
@@ -381,7 +492,11 @@ def _selection(bid):
 def preview_trial(req):
     svc, sid, archive, sim = _selection(req.params["bid"])
     try:
-        return _prepare(svc, sid, archive, sim, lambda: None)[0]
+        stamp = fingerprint(svc, sid, archive)
+        plan = _prepare(svc, sid, archive, sim, lambda: None)[0]
+        if stamp != fingerprint(svc, sid, archive):
+            raise _error("changed")
+        return {**plan, "revision": stamp}
     except (backups.BackupError, JobFailed) as exc:
         raise ApiError(409, "trial_unavailable", exc.key, **exc.params) from exc
     except (OSError, KeyError, ValueError, U.OpsError, zipfile.BadZipFile) as exc:
@@ -390,14 +505,17 @@ def preview_trial(req):
 
 @route("POST", "/api/backups/{bid}/trial")
 def start_trial(req):
-    global _active
     if not isinstance(req.json, dict) or req.json.get("confirm") is not True:
         raise ApiError(400, "trial_confirmation", "trial.error.confirm")
     svc, sid, archive, sim = _selection(req.params["bid"])
-    with _START:
-        if _active is not None and _active.finished is None:
-            raise ApiError(409, "trial_busy", "trial.error.busy")
-        _active = svc.jobs.create("backup_trial", server_id=sid, cancellable=True)
-        job = svc.jobs.run(_active, lambda j: _run(j, svc, sid, archive, sim))
+    try:
+        revision = req.json.get("revision")
+
+        def run(job):
+            return _run(job, svc, sid, archive, sim, source=revision)
+
+        job = submit(svc.jobs, sid, "backup_trial", run)
+    except U.OpsError as exc:
+        raise ApiError(exc.status, exc.code, exc.key, **exc.params) from exc
     return {"job": U.job_dict(job)}
 

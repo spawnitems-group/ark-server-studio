@@ -4,6 +4,26 @@ Alle wichtigen Änderungen an diesem Projekt. Format angelehnt an [Keep a Change
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 © 2026 Patrik Mozejko (SpawnItems) · MIT License · https://gitlab.com/spawnitems-group/arkserver-studio
 
+## [2.3.0] – 2026-12-20
+
+### Wartung und Wiederherstellung
+
+- Die Wartungsvorschau zeigt gemeinsame Installationen, Cluster, Spielende, Builds, Mod-Anzahl, Neustartbedarf und geschätzten Backup-Platz. Unabhängige Gruppen starten der Reihe nach. Bei einem Fehler bleiben spätere Gruppen unangetastet.
+- Einzelne Spielerprofile können aus einem geprüften Backup zurückgeholt werden. Die Vorschau zeigt relevante Stamm- und Transferwarnungen. Vor dem Austausch entsteht eine Sicherheitskopie. Der lokale Verlauf bietet die passende Rücknahme an, soweit die nötigen Dateien vorliegen.
+- Der Zeitplaner testet auf Wunsch regelmäßig die neueste geeignete Sicherung. Der Doktor grenzt Mod-Probleme in frischen Kopien ein. Beide verwenden temporäre Spieldateien und eigene Ports.
+- Die Übersicht trennt Prozess, Startsignal, öffentliche Listung und beobachtete Spieler. Der lokale Verlauf unter Updates behält bis zu 160 Vorgänge über Studio-Neustarts hinweg.
+
+### Zugriff, Konfiguration und Betrieb
+
+- Der Doktor prüft gemeinsame Installationen vor INI-Reparaturen, liest die RCON-Einstellung zurück und prüft nach einem bestätigten Neustart die Verbindung. Updates und Dateiprüfungen öffnen die Wartungsvorschau. Widersprüchliche INI-Werte bleiben zur manuellen Prüfung erhalten.
+
+- Neue Fernzugriffe lassen sich pro Karte, Aktion und Dauer vergeben und nachträglich einschränken. Erst wenn die Gegenstelle ihre Kopplung gespeichert hat, wird die Berechtigung aktiv. Ältere Clients dürfen neue Einschränkungen beim Laden des Profils nicht übergehen.
+- Der INI-Editor führt unabhängige Änderungen zusammen und macht Konflikte sichtbar. Bei unklarer Zuordnung hilft der manuelle Vergleich. Vorgemerkte Werte bleiben bei fremden Änderungen erhalten.
+- Der Simulator prüft, ob Profil und Installationsordner zum gewählten Modus gehören. Die Paketfreigabe gilt auch für Python-Module innerhalb der Windows-Anwendung.
+- Die internen Zwischenstände 2.1.1 und 2.2.0 sind in diesem Release enthalten. Sie wurden nicht separat veröffentlicht.
+
+**Umstieg** · Beide PCs aktualisieren, vorhandene Freigaben überprüfen und die bisherige Konfiguration vorab sichern. Neue Profile mit Probestart-Zeitplänen oder eingeschränkten Berechtigungen benötigen Studio 2.3.0 oder neuer. Der Windows-Build ist unsigniert.
+
 ## [2.1.0] – 2026-12-20
 
 - Vor dem Wiederherstellen siehst du fehlende und zusätzliche Mods, geänderte Datei-IDs, Wechsel zwischen aktiven und passiven Mods und eine geänderte Ladereihenfolge. Unbekannte Versionen werden gekennzeichnet.

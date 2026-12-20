@@ -374,6 +374,11 @@ def open_url(req: Request) -> dict:
     return {"opened": ok, "url": url}
 
 
+@route("GET", "/api/activity")
+def activity(req: Request) -> dict:
+    return JOBS.history.snapshot() if JOBS.history else {"items": [], "unsaved": False}
+
+
 @route("GET", "/api/jobs")
 def list_jobs(req: Request) -> list:
     """All known jobs (newest last); ?active=1 for running ones only, ?server_id= to filter."""

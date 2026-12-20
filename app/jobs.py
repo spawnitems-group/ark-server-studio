@@ -24,9 +24,13 @@ class Job:
         self.kind = kind
         self.server_id = server_id
         self.install_id = install_id
+        self.install_ids: list[str] = []
+        self.groups: list[dict] = []
+        self.phases: list[str] = []
         self.state = "queued"
         self.progress: Optional[float] = None
         self.step = ""
+        self.step_params: dict = {}
         self.message = ""
         self.eta_s: Optional[float] = None
         self.started = time.time()
@@ -41,6 +45,9 @@ class Job:
     def to_dict(self) -> dict:
         return {"id": self.id, "kind": self.kind, "server_id": self.server_id, "install_id": self.install_id,
                 "state": self.state, "progress": self.progress, "step": self.step, "message": self.message,
+                "install_ids": list(self.install_ids), "groups": [dict(g) for g in self.groups],
+                "phases": list(self.phases),
+                "params": self.step_params,
                 "eta_s": self.eta_s, "started": self.started, "finished": self.finished, "error": self.error,
                 "error_key": self.error_key, "result": self.result, "cancellable": self.cancellable}
 
@@ -52,11 +59,12 @@ class Job:
         BUS.publish("job", self.to_dict(), self.server_id)
 
     def update(self, progress: Optional[float] = None, step: Optional[str] = None,
-               message: Optional[str] = None, eta_s: Optional[float] = None) -> None:
+               message: Optional[str] = None, eta_s: Optional[float] = None, params=None) -> None:
         if progress is not None:
             self.progress = max(0.0, min(100.0, float(progress)))
         if step is not None:
-            changed = step != self.step
+            changed = step != self.step or (params or {}) != self.step_params
+            self.step_params = dict(params or {})
             self.step = step
         else:
             changed = False
@@ -97,6 +105,7 @@ class JobRegistry:
         self._lock = threading.Lock()
         self._jobs: dict[str, Job] = {}
         self._keep = keep
+        self.history = None
 
     def create(self, kind: str, server_id: Optional[str] = None, install_id: Optional[str] = None,
                cancellable: bool = False) -> Job:
@@ -113,6 +122,8 @@ class JobRegistry:
     def run(self, job: Job, fn: Callable[[Job], Optional[dict]], sync: bool = False) -> Job:
         def runner():
             job.state = "running"
+            if self.history:
+                self.history.record(job)
             job.publish(force=True)
             try:
                 job.check_cancel()
@@ -132,8 +143,13 @@ class JobRegistry:
                 job.error = f"{type(e).__name__}: {e}"
                 _log.error("job %s (%s) crashed:\n%s", job.id, job.kind, traceback.format_exc())
             finally:
+                for group in job.groups:
+                    if group["state"] == "queued":
+                        group["state"] = "skipped"
                 job.finished = time.time()
                 job.eta_s = None
+                if self.history:
+                    self.history.record(job)
                 job.publish(force=True)
 
         if sync:

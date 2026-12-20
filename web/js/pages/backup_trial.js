@@ -40,6 +40,7 @@ export function trialActionsFor(ctx, sid, load) {
   async function show(b) {
     if (dialog || disposed) return;
     const path = '/api/backups/' + encodeURIComponent(b.id) + '/trial';
+    let revision;
     const modal = ui.modal({
       title: t('trial.title'), icon: 'play', size: 'wide', subtitle: b.file,
       body: ui.h('div', { class: 'stack gap12' }, t('trial.step.plan'), ui.loading({ lines: 3 })),
@@ -47,7 +48,7 @@ export function trialActionsFor(ctx, sid, load) {
       actions: [
         { label: t('b.cancel'), variant: 'ghost' },
         { label: t('trial.launch'), icon: 'play', variant: 'primary', disabled: true, onClick: async () => {
-          const { job } = await api.post(path, { confirm: true });
+          const { job } = await api.post(path, { confirm: true, revision });
           if (!store.job(job.id)) store.upsertJob(job);
           if (!disposed) {
             render();
@@ -62,6 +63,7 @@ export function trialActionsFor(ctx, sid, load) {
     try {
       const plan = await api.get(path, { timeout: 90000 });
       if (disposed || dialog !== modal) return;
+      revision = plan.revision;
       const disk = plan.required_bytes > plan.free_bytes;
       const ram = plan.available_mb != null && plan.ram_mb > plan.available_mb;
       const memory = n => fmt.bytes(n * 1024 * 1024);

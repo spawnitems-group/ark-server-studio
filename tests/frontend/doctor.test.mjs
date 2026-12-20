@@ -28,3 +28,45 @@ test('Doctor shows counts on legacy reports and displays manual steps without cl
   assert.equal(dialogs[0].body,'Review store');
   page.unmount();
 });
+
+import {runFix} from '../../web/js/doctor-actions.js';
+
+test('Doctor shows affected maps before validating or updating, including SteamCMD retries', async () => {
+  for (const action of ['repair_install', 'update_server', 'retry_steamcmd']) {
+    const posted = [];
+    const ui = {
+      h:()=>({}), loading:()=>({}), replace(){},
+      modal:()=>({buttons:[null,{setDisabled(){}}]}),
+      errorToast(e){throw e;},
+      toast(){assert.fail('an open preview is not a successful repair');},
+    };
+    const ctx = {serverId:'map', ui, t:k=>k, store:{server:()=>({install_id:'shared'}),serverList:()=>[]},
+      api:{post:(route, body)=>{posted.push([route,body]);return new Promise(()=>{});}}};
+    assert.equal(await runFix(ctx, action), false);
+    assert.deepEqual(posted,[['/api/maintenance/preview',
+      {operation:action==='repair_install'?'validate':'autopilot', installs:['shared']}]]);
+  }
+});
+
+test('RCON restart requires explicit permission and a new connection check before reporting success', async () => {
+  for (const outcome of ['cancel','offline','ready']) {
+    const calls = [], info = [], errors = [];
+    const ctx = {serverId:'map',t:k=>k,ui:{
+      confirm:async({body})=>{assert.equal(body,'doctor.result.rcon_restart');return outcome!=='cancel';},
+      jobProgress:()=>({}),modal:()=>({close(){}}),watchJob:async()=>({state:'done'}),
+      toast:o=>info.push(o.level),errorToast:e=>errors.push(e.message),
+    },api:{post:async(route,body)=>{
+      assert.equal(route,'/api/doctor/fix');
+      calls.push(body.action);
+      if(body.action==='enable_rcon'){
+        assert.equal(body.confirm,true);
+        return {ok:true,job:{id:'restart'}};
+      }
+      return {ok:outcome==='ready',key:'doctor.result.rcon_retry'};
+    }}};
+    assert.equal(await runFix(ctx,'enable_rcon'),outcome==='ready');
+    assert.deepEqual(calls, outcome==='cancel'?[]:['enable_rcon','verify_rcon']);
+    assert.deepEqual(info, outcome==='ready'?['success']:[]);
+    assert.deepEqual(errors, outcome==='offline'?['doctor.result.rcon_retry']:[]);
+  }
+});

@@ -36,7 +36,7 @@ import re
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+
 
 # --------------------------------------------------------------------------- paths
 SPEC_DIR = Path(SPECPATH).resolve()          # noqa: F821  (injected by PyInstaller)
@@ -47,12 +47,16 @@ BUILD_DIR = Path(workpath).resolve()          # noqa: F821  (= <--workpath>/<spe
 BUILD_DIR.mkdir(parents=True, exist_ok=True)
 OUT_DIR = ROOT / "build"                      # build.bat reads version.txt from here
 OUT_DIR.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, str(ROOT))                 # so collect_submodules("app") can import the package
+sys.path.insert(0, str(ROOT))
 
 
 # --------------------------------------------------------------------------- identity / version
 # Single source of truth: app/__init__.py (APP_NAME, EXE_NAME, __version__ ...), read via pkg/appinfo.py.
 import runpy as _runpy
+_policy = _runpy.run_path(str(ROOT / "tools" / "publish_files.py"))
+APPROVED = set(_policy["public_files"](ROOT))
+from pkg import make_zip as _zip
+_sources = _zip._sources(ROOT)
 INFO = _runpy.run_path(str(SPEC_DIR / "appinfo.py"))["read_app_info"](ROOT)
 VERSION = INFO["VERSION"]
 APP_TITLE = INFO["APP_NAME"]
@@ -126,7 +130,8 @@ def _tree(folder: str, skip_md: bool = False) -> list:
             continue
         if skip_md and p.suffix.lower() == ".md":          # developer notes (e.g. FRONTEND_CONTRACT.md)
             continue
-        out.append((str(p), str(Path(folder) / p.parent.relative_to(base))))
+        if p.relative_to(ROOT) in APPROVED:
+            out.append((str(p), str(Path(folder) / p.parent.relative_to(base))))
     return out
 
 
@@ -144,25 +149,13 @@ for doc in ("README.md", "CHANGELOG.md", "LICENSE"):
 print(f"[spec] {len(datas)} data files")
 
 # --------------------------------------------------------------------------- hidden imports
-# runpy hides the package from PyInstaller's import scanner, and API modules are loaded via
-# importlib (web/router.py API_MODULES) -> collect every app module explicitly. The file walk
-# is a safety net for modules whose import fails on the build machine (collect_submodules
-# silently skips those).
-hiddenimports = set(collect_submodules("app"))
-for p in (ROOT / "app").rglob("*.py"):
-    if SKIP_DIRS.intersection(p.parts):
-        continue
-    rel = p.relative_to(ROOT).with_suffix("")
-    parts = list(rel.parts)
-    if parts[-1] == "__init__":
-        parts = parts[:-1]
-    if parts[-1] != "__main__":
-        hiddenimports.add(".".join(parts))
+# runpy and dynamic API imports require explicit modules, including app.__main__.
+hiddenimports = _policy["bundled_modules"](APPROVED)
 
 # tools/*.py are shipped as data (run via --run-tool), so their stdlib imports (e.g. sqlite3)
 # must be bundled explicitly.
 _tool_mods = set()
-for p in sorted((ROOT / "tools").glob("*.py")) if (ROOT / "tools").is_dir() else []:
+for p in sorted(Path(src) for src, dst in datas if dst == "tools" and src.endswith(".py")):
     try:
         tree = ast.parse(p.read_text("utf-8"), str(p))
     except (SyntaxError, UnicodeDecodeError) as exc:
@@ -202,6 +195,7 @@ a = Analysis(  # noqa: F821
     noarchive=False,
     optimize=0,          # keep asserts/docstrings
 )
+_policy["verify_bundle_modules"](a.pure, APPROVED, ROOT)
 pyz = PYZ(a.pure)  # noqa: F821
 
 exe = EXE(  # noqa: F821
@@ -236,3 +230,6 @@ coll = COLLECT(  # noqa: F821
     upx_exclude=[],
     name=EXE_NAME,
 )
+
+# Freeze the EXE, runtime, top-level resources and reviewed public sources.
+_zip.record_build(ROOT, Path(DISTPATH) / EXE_NAME, _sources)  # noqa: F821

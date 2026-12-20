@@ -2,6 +2,7 @@
 // recognised-problem banner and "Explain this" → /diagnose findings with plain-language cause + fix buttons.
 import { pageRoot, pageHead, banner, rt, fill, listOf, forMe, fmt, tx, highlight, debounce, copyText } from './b_common.js';
 
+import {asFix, runFix} from '../doctor-actions.js';
 export const meta = { id: 'logs', scope: 'server', group: 'tools', icon: 'file', titleKey: 'nav.logs', order: 30 };
 
 const SOURCES = ['game', 'manager', 'stdout'];
@@ -166,19 +167,13 @@ export function mount(el, ctx) {
   function fixButtons(f, onDone) {
     const out = [];
     const fixes = [];
-    if (f.auto_fix && typeof f.auto_fix === 'object') fixes.push(f.auto_fix);
+    if (asFix(f.auto_fix)) fixes.push(asFix(f.auto_fix));
     if (f.fix && typeof f.fix === 'object' && f.fix.action) fixes.push(f.fix);
     if (Array.isArray(f.fixes)) fixes.push(...f.fixes);
-    fixes.forEach((fx, i) => {
+    fixes.map(asFix).filter(Boolean).forEach((fx, i) => {
       out.push(ui.button({ label: tx(t, fx.label_key, fx.params, fx.label || t('logs.fixIt')), icon: 'wrench', size: 'sm', variant: i === 0 ? 'primary' : 'secondary', onClick: async () => {
-        const res = await api.post('/api/doctor/fix', { server_id: sid, action: fx.action, params: fx.params || {} });
-        const j = res && (res.job || (res.job_id && { id: res.job_id }));
-        if (j && j.id) {
-          ui.toast({ level: 'info', text: t('logs.fixRunning') });
-          const done = await ui.watchJob(j.id);
-          ui.toast({ level: done.state === 'done' ? 'success' : 'error', text: done.state === 'done' ? t('logs.fixDone') : tx(t, done.error_key, done.params, done.error || t('logs.fixFailed')) });
-        } else ui.toast({ level: 'success', text: tx(t, res && res.key, res && res.params, (res && res.message) || t('logs.fixDone')) });
-        onDone && onDone();
+        const done = await runFix(ctx, fx, {details: f.fix_key ? t(f.fix_key, f.params, f.fix) : f.fix});
+        if (done && onDone) onDone();
       } }));
     });
     if (f.link || f.page) {

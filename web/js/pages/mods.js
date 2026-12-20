@@ -1,4 +1,5 @@
 // Mods: paste a CurseForge link/ID → resolved preview → add. Reorder by drag or Alt+↑/↓, toggle, remove with undo.
+import {runFix} from '../doctor-actions.js';
 import {openExternal} from '../brand.js';
 
 export const meta = {id: 'mods', scope: 'server', group: 'server', icon: 'puzzle', titleKey: 'nav.mods', order: 20};
@@ -53,6 +54,8 @@ export function mount(el, ctx) {
   /* ---------- head + add ---------- */
   function renderHead() {
     ui.replace(head, ui.pageHead({title: t('mods.title'), text: t('mods.lead'), actions: [
+      ui.button({label: t('doctor.fix.find_broken_mod'), icon: 'heart', disabled: !rows.some(m => m.enabled),
+        onClick: () => runFix(ctx, 'find_broken_mod')}),
       ui.button({label: t('mods.check_updates'), icon: 'refresh', onClick: async () => {
         try {
           const r = await api.post(`/api/servers/${enc(sid)}/mods/check-updates`, {});

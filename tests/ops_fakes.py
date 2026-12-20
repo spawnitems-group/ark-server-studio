@@ -143,6 +143,10 @@ class FakeManager:
     def broadcast(self, sid, text):
         self.calls.append(("broadcast", sid, {"text": text}))
 
+    def settings_guard(self, sid):
+        from contextlib import nullcontext
+        return nullcontext()
+
     def apply_config(self, sid):
         return []
 

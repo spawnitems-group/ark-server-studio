@@ -39,10 +39,8 @@ K_CRASH_ON_START_EXPLAIN = msg("analyzer.crash_on_start_mods.explain",
                                "Er ist {n}-mal in den ersten Minuten abgestürzt und nutzt {mods} Mod(s). Nach einem ARK-Patch "
                                "oder Mod-Update sind Mods die häufigste Ursache.")
 K_CRASH_ON_START_FIX = msg("analyzer.crash_on_start_mods.fix",
-                           "Let the manager find the broken mod: it starts the server with half of the mods at a time "
-                           "until it knows the culprit, then disables only that mod.",
-                           "Lass den Manager den kaputten Mod finden: er startet den Server mit jeweils der Hälfte der Mods, "
-                           "bis der Schuldige feststeht, und deaktiviert nur diesen.")
+                           "Compare mod sets on isolated copies of your latest backup. Your live world stays untouched.",
+                           "Vergleiche Mod-Gruppen in isolierten Kopien deines neuesten Backups. Deine echte Welt bleibt unberührt.")
 K_UNKNOWN_EXIT = msg("analyzer.exit_unknown.title", "The server stopped unexpectedly (exit code {code})",
                      "Der Server wurde unerwartet beendet (Exit-Code {code})")
 K_UNKNOWN_EXIT_EXPLAIN = msg("analyzer.exit_unknown.explain",

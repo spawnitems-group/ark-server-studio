@@ -59,6 +59,12 @@
   },
   "tech": "Technische Namen (für Profis): {list}",
   "title": "Doktor",
-  "uacNote": "Für manche davon fragt Windows einmal nach Erlaubnis (Adminrechte)."
+  "uacNote": "Für manche davon fragt Windows einmal nach Erlaubnis (Adminrechte).",
+  "trialSpace": "{map} · {disk} GiB freier Speicher nötig · etwa {ram} GiB RAM",
+  "trialSingle": "Ein Durchlauf ohne Plugins und optionale Mods. Jederzeit abbrechbar.",
+  "trialMany": "Für {n} optionale Mods können mehrere Durchläufe nötig sein. Die Mod-Karte bleibt aktiv. Jederzeit abbrechbar.",
+  "trialStart": "Test starten",
+  "trialPassed": "{n} optionale Mods · Welt gestartet",
+  "trialFailed": "{n} optionale Mods · Start fehlgeschlagen"
  }
 }

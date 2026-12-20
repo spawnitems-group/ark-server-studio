@@ -29,8 +29,8 @@ from pathlib import Path
 from typing import Callable, Optional
 
 MAX_DEFER_S = 2 * 3600                # a job deferred (busy) longer than this counts as missed
-MUTATING = {"restart", "backup", "update", "stop", "start"}
-DEFAULT_MISFIRE = {"restart": "skip", "rcon": "skip", "backup": "run_once", "update_check": "run_once",
+MUTATING = {"restart", "backup", "trial", "update", "stop", "start"}
+DEFAULT_MISFIRE = {"restart": "skip", "rcon": "skip", "backup": "run_once", "trial": "skip", "update_check": "run_once",
                    "update": "skip", "stop": "skip", "start": "skip", "broadcast": "skip"}
 
 
@@ -395,21 +395,21 @@ def windows_kill_tree(pid: int) -> None:
 import logging as _logging  # noqa: E402
 import re as _re  # noqa: E402
 
+from . import maintenance  # noqa: E402
 from . import opsutil as U  # noqa: E402
 from .opsutil import msg  # noqa: E402
 
 _log = _logging.getLogger(__name__)
 
-KINDS = ("restart", "stop", "start", "backup", "update", "rcon", "broadcast")
+KINDS = ("restart", "stop", "start", "backup", "trial", "update", "rcon", "broadcast")
 COUNTDOWN_KINDS = ("restart", "stop", "update")
 DEFER_WINDOW_S = 60 * 60          # an update/mod restart is folded into a scheduled restart this close
-POLICY_NEXT_RESTART_WINDOW_S = 24 * 3600   # policy next_restart: wait for a restart scheduled within a day
-RWE_MAX_WAIT_S = 6 * 3600         # restart_when_empty: wait at most this long for an empty server
 AUTOPILOT_RETRY_S = 3 * 3600      # after a failed autopilot wait this long (doubles, max 24 h)
 MAX_SCHEDULES = 50
 HHMM_RE = _re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 for _k, _en, _de in (("restart", "Restart", "Neustart"), ("stop", "Stop", "Stoppen"), ("start", "Start", "Starten"),
+                     ("trial", "Backup trial", "Backup-Probestart"),
                      ("backup", "Backup", "Backup"), ("update", "Update check & install", "Update prüfen & installieren"),
                      ("rcon", "RCON command", "RCON-Befehl"), ("broadcast", "In-game message", "Nachricht im Spiel")):
     msg(f"schedule.kind.{_k}", _en, _de)
@@ -434,6 +434,10 @@ R_SKIPPED_NOT_RUNNING = msg("schedule.result.not_running", "Skipped - the server
                             "Übersprungen - der Server lief nicht.")
 R_SKIPPED_PLAYERS = msg("schedule.result.players_online", "Skipped - players were online.",
                         "Übersprungen - es waren Spieler online.")
+R_SKIPPED_RULES = msg("schedule.result.policy", "Skipped - check update rules and occupancy for all affected servers.",
+                      "Übersprungen - Update-Regeln und Belegung aller betroffenen Server prüfen.")
+R_SKIPPED_UNKNOWN = msg("schedule.result.unknown", "Skipped - could not verify the player count.",
+                        "Übersprungen - Spielerzahl konnte nicht bestätigt werden.")
 R_SKIPPED_RUNNING = msg("schedule.result.already_running", "Skipped - the server was already running.",
                         "Übersprungen - der Server lief bereits.")
 R_STARTED = msg("schedule.result.started", "Started.", "Gestartet.")
@@ -500,10 +504,11 @@ def validate_schedules(items, gen_id: Callable[[str], str]) -> tuple:
         if s["every_min"] is not None:
             try:
                 s["every_min"] = int(s["every_min"])
-                if not 5 <= s["every_min"] <= 7 * 24 * 60:
+                minimum = 360 if s["kind"] == "trial" else 5
+                if not minimum <= s["every_min"] <= 7 * 24 * 60:
                     raise ValueError
             except (TypeError, ValueError):
-                err("every_min", K_SCH_EVERY)
+                err("every_min", "schedule.error.trial_interval" if s["kind"] == "trial" else K_SCH_EVERY)
         try:
             days = sorted({int(d) for d in s["days"]})
             if not days or any(d < 0 or d > 6 for d in days):
@@ -715,8 +720,12 @@ class SchedulerService:
             return False
         if U.is_busy(self.manager, sid):
             return True
+        if job.action == "trial":
+            from .backup_trial import busy
+            if busy():
+                return True
         bk = self.backups
-        return bool(bk is not None and job.action == "backup" and U.safe(bk.busy, sid, default=False))
+        return bool(bk is not None and job.action in ("backup", "trial") and U.safe(bk.busy, sid, default=False))
 
     def _scheduled_restart_within(self, sids, window_s: float) -> Optional[float]:
         """Nominal ts of the earliest enabled restart/update/stop schedule of `sids` within window."""
@@ -743,8 +752,11 @@ class SchedulerService:
             return U.text(R_SKIPPED_NOT_RUNNING)
         if act == "start" and running:
             return U.text(R_SKIPPED_RUNNING)
-        if p.get("only_if_empty") and running and U.player_count(self.manager, sid) > 0:
-            return U.text(R_SKIPPED_PLAYERS)
+        only_empty = bool(p.get("only_if_empty"))
+        if only_empty and running:
+            count = maintenance.occupancy(U.runtime(self.manager, sid), self.clock.time())
+            if count != 0:
+                return U.text(R_SKIPPED_UNKNOWN if count is None else R_SKIPPED_PLAYERS)
         remaining = max(0, int(round((target - self.clock.now()).total_seconds() / 60.0)))
         countdown = min(int(p.get("countdown_min") or 0), remaining) if act in ("restart", "stop") else int(p.get("countdown_min") or 0)
         iid = srv.get("install_id")
@@ -752,18 +764,27 @@ class SchedulerService:
             with self._mx:
                 upd = iid in self.pending_update
             if upd:
-                j = self._trigger_autopilot(iid, reason="schedule", countdown_min=countdown)
-                return U.text(R_UPDATE_INSTEAD) + f" ({getattr(j, 'id', '-')})"
-            j = U.call_compat(self.manager.restart, sid, countdown_min=countdown, reason="schedule")
-            with self._mx:
-                self.pending_mods.pop(sid, None)
+                rows = self._scope(iid)
+                if maintenance.decision(rows, scheduled=True, only_empty=only_empty) == "ready":
+                    j = self._trigger_autopilot(iid, reason="schedule", countdown_min=self._lead(rows, sid, countdown),
+                                                require_empty=only_empty or maintenance.requires_empty(rows))
+                    return U.text(R_UPDATE_INSTEAD) + f" ({getattr(j, 'id', '-')})"
+            j = U.call_compat(self.manager.restart, sid, countdown_min=countdown, reason="schedule",
+                              **({"require_empty": True} if only_empty else {}))
             return f"{U.text(R_STARTED)} ({getattr(j, 'id', '-')})"
         if act == "stop":
-            j = U.call_compat(self.manager.stop, sid, countdown_min=countdown, reason="schedule")
+            j = U.call_compat(self.manager.stop, sid, countdown_min=countdown, reason="schedule",
+                              **({"require_empty": True} if only_empty else {}))
             return f"{U.text(R_STARTED)} ({getattr(j, 'id', '-')})"
         if act == "start":
             j = U.call_compat(self.manager.start, sid, reason="schedule")
             return f"{U.text(R_STARTED)} ({getattr(j, 'id', '-')})"
+        if act == "trial":
+            from .backup_trial import scheduled
+            if self.backups is None:
+                raise RuntimeError("backup service unavailable")
+            j = scheduled(self.backups, sid, only_empty=only_empty)
+            return f"{U.text(R_STARTED)} ({j.id})"
         if act == "backup":
             bk = self.backups
             if bk is None:
@@ -771,7 +792,11 @@ class SchedulerService:
             j = bk.create(sid, label="scheduled", reason="schedule")
             return f"{U.text(R_STARTED)} ({getattr(j, 'id', '-')})"
         if act == "update":
-            j = self._trigger_autopilot(iid, reason="schedule", countdown_min=countdown)
+            rows = self._scope(iid)
+            if maintenance.decision(rows, scheduled=True, only_empty=only_empty) != "ready":
+                return U.text(R_SKIPPED_RULES)
+            j = self._trigger_autopilot(iid, reason="schedule", countdown_min=self._lead(rows, sid, countdown),
+                                        require_empty=only_empty or maintenance.requires_empty(rows))
             return f"{U.text(R_STARTED)} ({getattr(j, 'id', '-')})"
         if act == "rcon":
             out = self.manager.rcon(sid, p.get("command", ""), timeout=15.0)
@@ -782,8 +807,17 @@ class SchedulerService:
         raise ValueError(act)
 
     # ------------------------------------------------------------------ auto update
-    def _trigger_autopilot(self, iid: str, reason: str, countdown_min: Optional[int] = None):
-        kw = {"reason": reason}
+    def _scope(self, iid):
+        return maintenance.scope(self.manager, self.store.servers(), iid, now=self.clock.time())
+
+    @staticmethod
+    def _lead(rows, sid, countdown):
+        return max([countdown] + [r["countdown_min"] for r in rows if r["running"] and r["id"] != sid])
+
+    def _trigger_autopilot(self, iid: str, reason: str, countdown_min: Optional[int] = None,
+                           require_empty: bool = False):
+        kw = {"reason": reason, "automatic": "schedule" if reason == "schedule" else "auto",
+              "require_empty": require_empty}
         if countdown_min is not None:
             kw["countdown_min"] = countdown_min
         j = U.call_compat(self.manager.autopilot_update, iid, **kw)
@@ -791,9 +825,8 @@ class SchedulerService:
             self.pending_update.pop(iid, None)
             st = self._autopilot.setdefault(iid, {"fails": 0, "retry_after": None})
             st["job"] = j
-            for srv in U.safe(self.store.servers, default=[]) or []:
-                if srv.get("install_id") == iid:
-                    self.pending_mods.pop(srv["id"], None)
+            # A queued update may still be cancelled. _on_started confirms
+            # that a map actually restarted before clearing its pending mods.
         return j
 
     def _update_check(self, iid: str) -> Optional[dict]:
@@ -867,35 +900,29 @@ class SchedulerService:
             if st.get("retry_after") and now < st["retry_after"]:
                 return
             pend = self.pending_update.get(iid)
-        if pend is None or any(U.is_busy(self.manager, s["id"]) for s in running):
+        if pend is None:
             return
-        sids = {s["id"] for s in running}
-        policies = {str((s.get("auto_update") or {}).get("policy") or "next_restart") for s in running}
-        if "ask" in policies:                       # user wants to decide: notify once, never act on our own
-            if pend.get("notified") != "ask":
-                pend["notified"] = "ask"
-                self._toast("info", T_UPDATE_ASK, running[0]["id"])
-            return
-        if "when_empty" in policies or any(s.get("restart_when_empty") for s in running):
-            if all(U.player_count(self.manager, s["id"]) == 0 for s in running):
-                self._toast("info", T_UPDATE_START, running[0]["id"])
-                self._trigger_autopilot(iid, reason="auto_update_empty", countdown_min=0)
-                return
-            if now - pend["since"] < RWE_MAX_WAIT_S:
-                if pend.get("notified") != "empty":
-                    pend["notified"] = "empty"
+        rows = self._scope(iid)
+        state = maintenance.decision(rows)
+        pend["decision"] = state
+        if state != "ready":
+            if pend.get("notified") != state and state != "busy":
+                pend["notified"] = state
+                if state in ("ask", "disabled"):
+                    self._toast("info", T_UPDATE_ASK, running[0]["id"])
+                elif state in ("occupied", "unknown"):
                     self._toast("info", T_UPDATE_WAIT_EMPTY, running[0]["id"])
-                return
-        window = POLICY_NEXT_RESTART_WINDOW_S if policies == {"next_restart"} else DEFER_WINDOW_S
-        at = None if "now" in policies else self._scheduled_restart_within(sids, window)
-        if at is not None:
-            if pend.get("notified") != "deferred":
-                pend["notified"] = "deferred"
-                self._toast("info", T_UPDATE_DEFERRED, running[0]["id"], at=time.strftime("%H:%M", time.localtime(at)))
+                elif state == "scheduled":
+                    at = self._scheduled_restart_within({s["id"] for s in running}, 24 * 3600)
+                    if at is not None:
+                        self._toast("info", T_UPDATE_DEFERRED, running[0]["id"],
+                                    at=time.strftime("%H:%M", time.localtime(at)))
             return
+        empty = maintenance.requires_empty(rows)
+        cd = 0 if empty else max((r["countdown_min"] for r in rows if r["running"]), default=0)
         self._toast("info", T_UPDATE_START, running[0]["id"])
-        cd = max(int((s.get("auto_update") or {}).get("countdown_min") or 0) for s in running)
-        self._trigger_autopilot(iid, reason="auto_update", countdown_min=cd)
+        self._trigger_autopilot(iid, reason="auto_update_empty" if empty else "auto_update", countdown_min=cd,
+                                require_empty=empty)
 
     def _decide_mods(self, srv: dict, pm: dict, now: float) -> None:
         sid = srv["id"]
@@ -903,16 +930,30 @@ class SchedulerService:
         if not au.get("enabled") or not au.get("mods_too") or not U.is_running(self.manager, sid):
             return
         with self._mx:
-            if srv.get("install_id") in self.pending_update:
-                return                                  # the update restart will pull the mods too
+            iid = srv.get("install_id")
+            if iid in self.pending_update or (self._autopilot.get(iid) or {}).get("job"):
+                return
+            if pm.get("retry_after", 0) > now:
+                return
+            previous = pm.get("job")
+            if previous is not None:
+                state = getattr(previous, "state", None)
+                if state in ("queued", "running"):
+                    return
+                if state == "done":
+                    self.pending_mods.pop(sid, None)
+                    return
+                pm.pop("job", None)
+                pm["retry_after"] = now + (3600 if state == "cancelled" else 300)
+                return
         if U.is_busy(self.manager, sid):
             return
-        if srv.get("restart_when_empty"):
-            if U.player_count(self.manager, sid) == 0:
-                self._restart_for_mods(sid, 0)
-                return
-            if now - pm["since"] < RWE_MAX_WAIT_S:
-                return
+        if au.get("policy", "next_restart") not in ("now", "when_empty"):
+            return
+        if srv.get("restart_when_empty") or au.get("policy") == "when_empty":
+            if maintenance.occupancy(U.runtime(self.manager, sid), now) == 0:
+                self._restart_for_mods(sid, 0, require_empty=True)
+            return
         at = self._scheduled_restart_within({sid}, DEFER_WINDOW_S)
         if at is not None:
             if pm.get("notified") != "deferred":
@@ -920,13 +961,25 @@ class SchedulerService:
                 self._toast("info", T_MODS_DEFERRED, sid, at=time.strftime("%H:%M", time.localtime(at)))
             return
         cd = int(au.get("countdown_min") or 0)
-        self._toast("info", T_MODS_RESTART, sid, n=cd)
-        self._restart_for_mods(sid, cd)
+        if self._restart_for_mods(sid, cd):
+            self._toast("info", T_MODS_RESTART, sid, n=cd)
 
-    def _restart_for_mods(self, sid: str, countdown: int) -> None:
+    def _restart_for_mods(self, sid: str, countdown: int, *, require_empty=False) -> bool:
         with self._mx:
-            self.pending_mods.pop(sid, None)
-        U.safe(U.call_compat, self.manager.restart, sid, countdown_min=countdown, reason="mods_update")
+            pending = self.pending_mods.get(sid)
+            if pending is None:
+                return False
+        job = U.safe(U.call_compat, self.manager.restart, sid, countdown_min=countdown, reason="mods_update",
+                     **({"require_empty": True} if require_empty else {}))
+        with self._mx:
+            if pending is not None and pending is self.pending_mods.get(sid):
+                if job is None:
+                    pending["retry_after"] = self.clock.time() + 60
+                elif getattr(job, "state", "") == "done":
+                    self.pending_mods.pop(sid, None)
+                else:
+                    pending["job"] = job
+        return job is not None
 
     def _toast(self, level: str, key: str, sid, **params) -> None:
         self.bus.publish("toast", {"level": level, "key": key, "text": U.text(key, "en", **params), "params": params}, sid)

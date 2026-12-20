@@ -2,7 +2,7 @@
  "analyzer": {
   "crash_on_start_mods": {
    "explain": "Er ist {n}-mal in den ersten Minuten abgestürzt und nutzt {mods} Mod(s). Nach einem ARK-Patch oder Mod-Update sind Mods die häufigste Ursache.",
-   "fix": "Lass den Manager den kaputten Mod finden: er startet den Server mit jeweils der Hälfte der Mods, bis der Schuldige feststeht, und deaktiviert nur diesen.",
+   "fix": "Vergleiche Mod-Gruppen in isolierten Kopien deines neuesten Backups. Deine echte Welt bleibt unberührt.",
    "title": "Der Server stürzt beim Starten ab - möglicherweise ein Mod"
   },
   "exit_unknown": {
@@ -69,20 +69,24 @@
   }
  },
  "bisect": {
-  "busy": "Für diesen Server läuft bereits eine andere Aktion.",
-  "combination": "Kein einzelner Mod ist kaputt - der Absturz kommt von einer Kombination aus: {mods}.",
-  "found": "Gefunden: Mod {mod} ({name}) lässt den Server abstürzen. Er wurde deaktiviert.",
-  "no_mods": "Dieser Server hat keine aktiven Mods.",
-  "not_reproduced": "Mit allen Mods ist der Server diesmal normal gestartet - kein kaputter Mod gefunden.",
+  "busy": "Ein anderer Probestart läuft bereits.",
+  "combination": "Möglich sind ein Zusammenspiel von Mods oder ein sporadischer Fehler. Prüfe {mods}. Alle Mods bleiben unverändert.",
+  "found": "Mod {mod} ({name}) scheiterte zweimal einzeln. Die übrigen Mods starteten zusammen. Alle Mods bleiben aktiviert.",
+  "no_mods": "Es sind keine optionalen Mods aktiv.",
+  "not_reproduced": "Die Kopie startete mit allen Mods. Der Absturz ließ sich nicht nachstellen.",
   "step": {
-   "finishing": "Kaputter Mod wird deaktiviert, normaler Start…",
-   "full": "Start mit allen {n} Mods, um den Absturz nachzustellen…",
-   "half": "Test {i}: Start mit {n} der Mods…",
+   "finishing": "Ergebnis mit einer frischen Kopie prüfen…",
+   "full": "Absturz mit allen {n} Mods nachstellen…",
+   "half": "Test {i} mit {n} Mods…",
    "stopping": "Test-Server wird gestoppt…",
-   "vanilla": "Test 1: Start ohne Mods…"
+   "vanilla": "Kopie nur mit der erforderlichen Karte starten…"
   },
   "unsupported": "Diese Manager-Version kann nicht mit eigener Mod-Liste starten.",
-  "vanilla_fails": "Der Server stürzt auch ohne Mods ab - die Ursache ist kein Mod. Sieh dir die Absturz-Erklärung an."
+  "vanilla_fails": "Schon die Kopie ohne optionale Mods scheiterte. Prüfe Karte, Welt und Installation.",
+  "safe": "Die Kopie startete ohne optionale Mods. Deine echte Welt bleibt unverändert.",
+  "confirm": "Backup vom {created} isoliert testen? Jeder Durchlauf nutzt eine frische Kopie der Spieldateien, temporären Speicherplatz und RAM. Server und Mods bleiben unverändert.",
+  "backup": "Erstelle zuerst ein Backup dieser Welt, damit die Kopie getestet werden kann.",
+  "changed": "Backup, Karte oder Mods haben sich geändert. Prüfe die Testauswahl erneut."
  },
  "doctor": {
   "build": {
@@ -142,7 +146,7 @@
    "disable_pc_only_mods": "Nur-PC-Mods deaktivieren",
    "disable_plugin": "Schritte anzeigen",
    "enable_rcon": "RCON reparieren",
-   "find_broken_mod": "Kaputten Mod finden",
+   "find_broken_mod": "Mods in isolierten Kopien testen",
    "fix_map_name": "Karte auswählen",
    "ini_remove_activemapmod": "ActiveMapMod-Zeile entfernen",
    "install_amazon_certs": "Amazon Root CA 1 installieren",
@@ -160,16 +164,16 @@
    "reset_watchdog": "Wächter fortsetzen",
    "resolve_port_conflict": "Freie Ports wählen",
    "restart_server": "Server neu starten",
-   "restore_last_good_backup": "Letztes gutes Backup wiederherstellen",
+   "restore_last_good_backup": "Backup zur Wiederherstellung prüfen",
    "retry_steamcmd": "Update erneut versuchen",
    "retry_with_render_fallback": "Schritte anzeigen",
    "rewrite_launch_args": "Startoptionen bereinigen",
    "run_doctor_network": "Netzwerk prüfen",
    "run_doctor_visibility": "Sichtbarkeit prüfen",
-   "safe_mode_start": "Im abgesicherten Modus starten",
+   "safe_mode_start": "Kopie ohne optionale Mods testen",
    "set_nobattleye": "BattlEye ausschalten",
    "start_server": "Server starten",
-   "start_without_asaapi": "Ohne Plugins starten",
+   "start_without_asaapi": "Kopie ohne Plugins und optionale Mods testen",
    "sync_winlive_maxplayers": "Als Spielerplätze übernehmen",
    "update_server": "Jetzt aktualisieren"
   },
@@ -180,10 +184,11 @@
   "listing": {
    "fail": "Dein Server erscheint nicht in der Liste. Prüfe zuerst die anderen roten Punkte.",
    "off": "Wird nur geprüft, während der Server online ist.",
-   "ok": "Dein Server steht in der offiziellen ARK-Serverliste.",
+   "ok": "Name, öffentliche Adresse und Port stimmen in der ARK-Liste für inoffizielle Server überein. Prüfe den Beitritt separat.",
    "wait": "Noch nicht gelistet - neue Server brauchen 1-10 Minuten nach 'online'.",
    "search_open": "Kein Treffer im Listenabruf. Aktiviere unter Inoffiziell „Show Player Servers“, wähle alle Karten und suche nach dem Namen.",
-   "search_locked": "Kein Treffer im Listenabruf. Aktiviere unter Inoffiziell „Show Player Servers“ und „Show Password Protected Servers“. Suche nach dem Namen und gib das Passwort im Spiel ein."
+   "search_locked": "Kein Treffer im Listenabruf. Aktiviere unter Inoffiziell „Show Player Servers“ und „Show Password Protected Servers“. Suche nach dem Namen und gib das Passwort im Spiel ein.",
+   "mismatch": "Unter dieser Adresse steht ein anderer Sitzungsname. Prüfe Spielport, Namen und ausstehenden Neustart."
   },
   "manual": {
    "crls": "Windows muss die Amazon-Sperrlisten M02 und M04 abrufen können. Proxy- und Firewallzugriff auf crl.r2m02.amazontrust.com und crl.r2m04.amazontrust.com prüfen und Doctor erneut starten.",
@@ -250,7 +255,7 @@
    "mods_disabled": "Deaktiviert: {mods}. Starte den Server neu, damit es wirkt.",
    "needs_confirm": "Bitte bestätigen - das ersetzt die aktuelle Welt durch das Backup vom {created}. Die aktuelle Welt wird vorher gesichert.",
    "no_good_backup": "Kein geprüftes Backup gefunden.",
-   "no_mods_found": "Keine betroffenen Mods gefunden - versuche 'Kaputten Mod finden'.",
+   "no_mods_found": "Keine betroffenen Mods gefunden. Teste isolierte Kopien.",
    "not_supported": "Diese Manager-Version kann das nicht automatisch.",
    "nothing": "Nichts zu reparieren.",
    "ports_changed": "Neue Ports: Spiel UDP {game}, RCON TCP {rcon}. Passe die Portweiterleitung im Router an!",
@@ -479,7 +484,7 @@
    "restart_failed": "Der automatische Neustart ist fehlgeschlagen: {error}",
    "resumed": "Wächter wieder aktiv.",
    "suspended": "Der Server ist {n}-mal in {window} Minuten abgestürzt. Automatische Neustarts sind pausiert, um deine Welt zu schützen. Sieh dir die Absturz-Erklärung an und drücke dann 'Wächter fortsetzen'.",
-   "suspended_mods": "Der Server stürzt beim Starten immer wieder ab. Wahrscheinlich ist es ein Mod - nutze 'Kaputten Mod finden'."
+   "suspended_mods": "Mehrere Abstürze beim Start. Teste die Mods in einer Kopie."
   }
  },
  "watchdog": {

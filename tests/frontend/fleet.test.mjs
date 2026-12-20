@@ -106,3 +106,11 @@ test('an offline PC cannot hold up other PCs, expose secrets or replay a command
   assert.equal(slow.signal.aborted, true);
 });
 
+
+test('host-restricted actions are enforced in the UI and malformed lists fail closed', () => {
+  const running = {id:'a', state:'running'};
+  assert.deepEqual(availableActions('control',{...running, allowed_actions:['backup']}), ['backup']);
+  assert.deepEqual(availableActions('control',{...running, allowed_actions:['start']}), []);
+  assert.deepEqual(availableActions('control',{...running, allowed_actions:null}), []);
+  assert.deepEqual(availableActions('read',{...running, allowed_actions:['stop']}), []);
+});

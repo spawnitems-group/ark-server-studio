@@ -3,7 +3,7 @@
   "auto": {
    "both": "Beide",
    "empty": "Neustarten, wenn niemand online ist",
-   "emptyHelp": "Braucht ein Update oder eine geänderte Einstellung einen Neustart, passiert er, sobald der Server leer ist – ganz ohne Countdown.",
+   "emptyHelp": "Ausstehende Neustarts warten, bis der Server nachweislich leer ist. Für Updates gelten zusätzlich die Regeln der anderen betroffenen Server.",
    "lang": "Sprache der Warnungen im Spiel",
    "langHelp": "Countdown-Nachrichten, die deine Spieler vor Neustarts sehen.",
    "preview": "Spieler sehen:",
@@ -47,7 +47,7 @@
    "ifEmpty": "Nur wenn niemand online ist",
    "ifEmptyHelp": "Sonst wird er diesmal übersprungen.",
    "interval": "Abstand",
-   "intervalBackup": "Nur solange der Server läuft.",
+   "intervalBackup": "Sichert auch eine gestoppte Welt, wenn ein Spielstand vorhanden ist.",
    "label": "Name (optional)",
    "labelHelp": "Erscheint in der Liste und in Benachrichtigungen.",
    "message": "Nachricht",
@@ -61,13 +61,15 @@
    "times": "Uhrzeiten",
    "timesHelp": "Mehrere Uhrzeiten ergeben je einen eigenen Zeitplan.",
    "timesHelpEdit": "Ortszeit dieses PCs.",
-   "updateNote": "Läuft nie innerhalb von 30 Minuten vor einem geplanten Neustart und macht immer vorher ein Sicherheits-Backup.",
+   "updateNote": "Studio prüft die Regeln aller betroffenen Server und berücksichtigt ihre jeweiligen Backup-Einstellungen vor dem Update.",
    "warn": "Spieler vorher warnen",
    "warnHelp": "Countdown im Spiel, z. B. bei 15, 5 und 1 Minute.",
    "weekdays": "Mo–Fr",
    "weekends": "Wochenende",
    "what": "Was",
-   "when": "Wann"
+   "when": "Wann",
+   "trialEmpty": "Bei Spielern oder unbekannter Belegung auslassen. Ein gestoppter Server bleibt aus.",
+   "trialNote": "Verwende nur vertrauenswürdige Mods. ARK kann Onlinedienste aufrufen und Mods nachladen. Studio prüft vor jedem Lauf Speicherplatz und RAM. Lass Studio für den Zeitplan geöffnet."
   },
   "editName": "{name} bearbeiten",
   "empty": {
@@ -81,7 +83,8 @@
    "restart": "Neustart",
    "start": "Starten",
    "stop": "Stoppen",
-   "update": "Spiel- & Mod-Updates installieren"
+   "update": "Spiel- & Mod-Updates installieren",
+   "trial": "Backup testen"
   },
   "kindHelp": {
    "backup": "Speichert die Welt und legt eine Kopie an.",
@@ -90,7 +93,8 @@
    "restart": "Speichert, warnt Spieler, startet neu. Hält den Speicher frisch.",
    "start": "Startet den Server, falls er nicht läuft.",
    "stop": "Speichert und fährt den Server herunter.",
-   "update": "Sucht nach Updates und installiert sie mit Sicherheits-Backup."
+   "update": "Sucht nach Updates und installiert sie mit Sicherheits-Backup.",
+   "trial": "Startet das neueste geeignete Backup in einer temporären Kopie. Benötigt freien Speicherplatz und RAM. Ergebnisse unter Updates."
   },
   "last": "Zuletzt: {when}",
   "lead": "Lass den Manager die Routine erledigen: Neustarts, Backups und Updates – mit fairer Vorwarnung für deine Spieler.",
@@ -119,16 +123,18 @@
   "toggleName": "{name} an/aus",
   "tpl": {
    "backup": "Backup alle 2 Std.",
-   "backupDesc": "Solange der Server läuft. Alte Backups werden aufgeräumt.",
+   "backupDesc": "Erstellt alle zwei Stunden ein Backup. Für die Aufbewahrung gelten die Regeln des Servers.",
    "backupLabel": "Automatisches Backup",
    "custom": "Eigener",
    "customDesc": "Wähle selbst, was und wann.",
    "restart": "Täglicher Neustart 05:00",
-   "restartDesc": "Warnt 15 Min. vorher, speichert vorher. Hält den Server flott.",
+   "restartDesc": "Warnt Spieler 15 Minuten vorher und speichert die Welt vor dem Neustart.",
    "restartLabel": "Täglicher Neustart",
    "update": "Update-Check alle 30 Min.",
-   "updateDesc": "Installiert Spiel- & Mod-Updates mit 15 Min. Vorwarnung.",
-   "updateLabel": "Spiel- & Mod-Updates"
+   "updateDesc": "Prüft Steam auf Updates und berücksichtigt die Regeln der betroffenen Server.",
+   "updateLabel": "Spiel- & Mod-Updates",
+   "trial": "Wöchentlicher Probestart",
+   "trialDesc": "Mittwochs um 04:00 Uhr, wenn der Server leer oder gestoppt ist."
   },
   "wd": {
    "active": "Aktiv",

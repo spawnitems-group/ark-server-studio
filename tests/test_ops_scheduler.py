@@ -156,12 +156,13 @@ class SchedulerServiceTests(unittest.TestCase):
     def test_auto_update_now_and_restart_when_empty(self):
         self.env.manager.running.add(self.env.sid)
         self.env.manager.update_info = {"update_available": True}
-        self.env.server_update(restart_when_empty=True)
+        self.env.server_update(restart_when_empty=True, auto_update={"policy": "now"})
         self.env.manager.rt[self.env.sid] = {"state": "running", "players": 2}
         self.svc.aux_tick()
         self.assertNotIn("autopilot", self.env.manager.names())
-        self.env.manager.rt[self.env.sid] = {"state": "running", "players": 0}
         self.clock.advance(minutes=1)
+        self.env.manager.rt[self.env.sid] = {"state": "running", "players": 0, "rcon_ok": True,
+                                             "players_checked_at": self.clock.time()}
         self.svc.aux_tick()
         ap = [c for c in self.env.manager.calls if c[0] == "autopilot"]
         self.assertEqual(ap[0][2]["countdown_min"], 0)
@@ -174,6 +175,7 @@ class SchedulerServiceTests(unittest.TestCase):
         self.assertEqual(ap[0][2]["countdown_min"], 15)
 
     def test_mods_update_event_restarts(self):
+        self.env.server_update(auto_update={"policy": "now"})
         self.env.manager.running.add(self.env.sid)
         self.svc.start()
         try:
@@ -191,6 +193,7 @@ class SchedulerServiceTests(unittest.TestCase):
             self.svc.stop()
 
     def test_failed_autopilot_backs_off(self):
+        self.env.server_update(auto_update={"policy": "now"})
         self.env.manager.running.add(self.env.sid)
         self.env.manager.update_info = {"update_available": True}
         self.env.manager.autopilot_update = lambda iid, reason="x", countdown_min=None: FakeJob("autopilot", state="failed")

@@ -3,7 +3,7 @@
   "auto": {
    "both": "Both",
    "empty": "Restart when nobody is online",
-   "emptyHelp": "When an update or a settings change needs a restart, do it as soon as the server is empty – no countdown needed.",
+   "emptyHelp": "Pending restarts wait until the server is confirmed empty. Updates also follow the rules of other affected servers.",
    "lang": "Language of in-game warnings",
    "langHelp": "Countdown messages your players see before restarts.",
    "preview": "Players see:",
@@ -47,7 +47,7 @@
    "ifEmpty": "Only when nobody is online",
    "ifEmptyHelp": "Otherwise it is skipped this time.",
    "interval": "Interval",
-   "intervalBackup": "Only while the server is running.",
+   "intervalBackup": "Also backs up a stopped world if save files exist.",
    "label": "Name (optional)",
    "labelHelp": "Shown in the list and in notifications.",
    "message": "Message",
@@ -61,13 +61,15 @@
    "times": "Times",
    "timesHelp": "Several times create one schedule each.",
    "timesHelpEdit": "Local time of this PC.",
-   "updateNote": "Never runs within 30 minutes of a scheduled restart, and always makes a safety backup first.",
+   "updateNote": "Studio checks the rules of all affected servers and uses their individual backup settings before updating.",
    "warn": "Warn players before",
    "warnHelp": "In-game countdown, e.g. at 15, 5 and 1 minute.",
    "weekdays": "Mon–Fri",
    "weekends": "Weekends",
    "what": "What",
-   "when": "When"
+   "when": "When",
+   "trialEmpty": "Skip if players are online or their number is unknown. A stopped server stays stopped.",
+   "trialNote": "Use trusted mods only. ARK can contact online services and download mods. Studio checks disk space and RAM before each run. Keep Studio open for scheduled tests."
   },
   "editName": "Edit {name}",
   "empty": {
@@ -81,7 +83,8 @@
    "restart": "Restart",
    "start": "Start",
    "stop": "Stop",
-   "update": "Install game & mod updates"
+   "update": "Install game & mod updates",
+   "trial": "Test a backup"
   },
   "kindHelp": {
    "backup": "Saves the world and makes a copy.",
@@ -90,7 +93,8 @@
    "restart": "Saves, warns players, restarts. Keeps memory fresh.",
    "start": "Starts the server if it isn’t running.",
    "stop": "Saves and shuts the server down.",
-   "update": "Checks for updates and installs them with a safety backup."
+   "update": "Checks for updates and installs them with a safety backup.",
+   "trial": "Starts the latest suitable backup in a temporary copy. Requires free disk space and RAM. See Updates for results."
   },
   "last": "Last: {when}",
   "lead": "Let the manager do the routine work: restarts, backups and updates – with fair warnings for your players.",
@@ -119,16 +123,18 @@
   "toggleName": "{name} on/off",
   "tpl": {
    "backup": "Backup every 2 h",
-   "backupDesc": "While the server runs. Old backups are tidied up.",
+   "backupDesc": "Create a backup every two hours. Retention follows the server’s backup rules.",
    "backupLabel": "Automatic backup",
    "custom": "Custom",
    "customDesc": "Choose what and when yourself.",
    "restart": "Daily restart 05:00",
-   "restartDesc": "Warns 15 min before, saves first. Keeps the server fast.",
+   "restartDesc": "Warn players 15 minutes ahead and save the world before restarting.",
    "restartLabel": "Daily restart",
    "update": "Update check every 30 min",
-   "updateDesc": "Installs game & mod updates with a 15 min warning.",
-   "updateLabel": "Game & mod updates"
+   "updateDesc": "Check Steam for updates and follow the rules of affected servers.",
+   "updateLabel": "Game & mod updates",
+   "trial": "Weekly backup trial",
+   "trialDesc": "Wednesdays at 04:00 while the server is empty or stopped."
   },
   "wd": {
    "active": "Active",

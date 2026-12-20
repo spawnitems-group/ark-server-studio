@@ -229,7 +229,7 @@ class TestFullRun(Base):
                     _write(os.path.join(root, c["build_output"] or "x.exe"), "wb", b"exe")
                     for x in c.get("vt_extra", []):
                         _write(os.path.join(root, x), "wb", b"bridge")
-                if cmd[2:] == c["publish"]:
+                if cmd[2:] == c["publish"] or cmd[2:] == c["build"] and c.get("publish_after_scan"):
                     _write(zip_path, "wb", b"zip")
                     _write(sums_path, "w", f"abc  {os.path.basename(zip_path)}\n")
                 return 0 if build_ok or cmd[2:] != c["build"] or c.get("build_output") else 1
@@ -271,6 +271,16 @@ class TestFullRun(Base):
         self.assertIn("0 / 62 engines flag it", payload["description"])
         self.assertIn("[SweetSpot-Tuner-v9.9.9-windows.zip](", payload["description"])
         self.assertEqual(payload["assets"]["links"][0]["direct_asset_path"], "/SweetSpot-Tuner-v9.9.9-windows.zip")
+
+    def test_studio_waits_for_scan_before_publishing_source(self):
+        rc, ran = self._run(malicious=9, cfg={"publish_after_scan": True, "require_scan": True})
+        self.assertNotEqual(rc, 0)
+        self.assertNotIn("Publish_GitLab.bat", [c[0][-1] for c in ran])
+
+    def test_zero_completed_engine_verdicts_do_not_pass(self):
+        vt = mock.Mock()
+        vt.wait.return_value = {"timeout": 12}
+        self.assertIsNone(R.scan(vt, "archive.zip"))
 
     def test_many_detections_stop_before_the_release(self):
         rc, _ran = self._run(malicious=5)
@@ -408,6 +418,101 @@ class TestArkServerStudioConfig(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             _write(os.path.join(td, "app_ui.py"), "w", 'APP_VERSION = "v3.5.33"\n')
             self.assertEqual(R.app_version(td, dict(R.DEFAULT_CONFIG)), "v3.5.33")
+
+
+class StudioPublishing(unittest.TestCase):
+    def test_conflicting_release_modes_never_load_keys(self):
+        with mock.patch.object(R, "get_keys") as keys, mock.patch.object(R, "say"):
+            for args in (["--dry-run", "--github-sync"], ["--setup", "--github-sync"],
+                         ["--skip-build"], ["--skip-build", "--dry-run"]):
+                with self.subTest(args=args):
+                    self.assertEqual(R.main(args), 1)
+            keys.assert_not_called()
+
+    def test_index_checks_staged_content_as_well_as_paths(self):
+        import publish_files as policy
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(policy.subprocess, "check_output") as cmd, \
+                mock.patch.dict(os.environ, {"ARKSTUDIO_APPROVED_SOURCE": ""}):
+            root = Path(td)
+            (root / "tools").mkdir()
+            (root / "tools/public-files.txt").write_text("README.md\n")
+            (root / "README.md").write_bytes(b"ok\r\n")
+            index = b"100644 abc 0\tREADME.md\0"
+            cmd.side_effect = [index, b"abc blob 3\nok\n\n", index, b"abc blob 5\nother\n"]
+            policy.verify_index(root)
+            with self.assertRaisesRegex(SystemExit, "Index differs"):
+                policy.verify_index(root)
+            os.environ["ARKSTUDIO_APPROVED_SOURCE"] = policy.source_digest(root)
+            (root / "README.md").write_bytes(b"edited")
+            with self.assertRaisesRegex(SystemExit, "sources changed"):
+                policy.verify_index(root)
+
+    def test_service_upload_uses_only_approved_bytes(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "file.zip")
+            _write(path, "wb", b"reviewed")
+            for service in (R.GitLab("dummy"), R.VirusTotal("dummy"), R.GitHub("dummy", "example/project")):
+                service.approved = {"file.zip": R.sha256(path)}
+                self.assertEqual(R.upload_bytes(service, path), b"reviewed")
+                _write(path, "wb", b"swapped")
+                with self.assertRaises(ValueError):
+                    R.upload_bytes(service, path)
+                _write(path, "wb", b"reviewed")
+
+    def test_studio_release_conflict_never_updates(self):
+        gl = R.GitLab("dummy")
+        with mock.patch.object(gl, "api", return_value=(409, {})) as api:
+            with self.assertRaises(RuntimeError):
+                gl.release("v1.0.0", "t", "d", [], "a" * 40)
+            self.assertEqual(api.call_count, 1)
+            self.assertEqual(api.call_args.args[2]["ref"], "a" * 40)
+
+    def test_studio_mirror_pushes_only_one_reviewed_commit_and_tag(self):
+        gh = R.GitHub("dummy", "example/project")
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(R.subprocess, "run") as git:
+            os.mkdir(os.path.join(td, ".git"))
+            git.return_value.returncode = 0
+            gh.push_mirror(td, "v1.2.3", "b" * 40)
+            git.assert_called_once()
+            args = git.call_args.args[0]
+            self.assertNotIn("--tags", args)
+            self.assertIn("--atomic", args)
+            self.assertEqual(args[-2:], ["b" * 40 + ":refs/heads/main", "b" * 40 + ":refs/tags/v1.2.3"])
+
+    def test_immutable_assets_match_or_abort_without_delete(self):
+        gh = R.GitHub("dummy", "example/project")
+        gh.immutable = True
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(R, "http") as api:
+            path = os.path.join(td, "file.zip")
+            _write(path, "wb", b"test")
+            asset = {"id": 13, "name": "file.zip", "digest": "sha256:" + R.sha256(path), "state": "uploaded"}
+            rel = {"tag_name": "v1.2.3", "assets": [asset]}
+            self.assertTrue(gh.upload_asset(rel, path).endswith("file.zip"))
+            asset["digest"] += "0"
+            with self.assertRaises(RuntimeError):
+                gh.upload_asset(rel, path)
+            api.assert_not_called()
+
+    def test_studio_sync_requires_gitlab_commit_and_exact_asset(self):
+        cfg = {"project": R.STUDIO}
+        gl = mock.Mock()
+        commit = "d" * 40
+        with mock.patch.object(R, "reviewed_commit", return_value=commit), \
+                mock.patch.object(R.urllib.request, "urlopen") as request, tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "z.zip")
+            _write(path, "wb", b"same")
+            gl.api.return_value = (200, {"commit": {"id": "c" * 40}})
+            with self.assertRaises(RuntimeError):
+                R.verify_published(gl, cfg, "v1.0.0", [path])
+            request.assert_not_called()
+            gl.api.return_value = (200, {"commit": {"id": commit}})
+            data = request.return_value.__enter__.return_value
+            data.read.return_value = b"diff"
+            with self.assertRaises(RuntimeError):
+                R.verify_published(gl, cfg, "v1.0.0", [path])
+            data.read.return_value = b"same"
+            self.assertEqual(R.verify_published(gl, cfg, "v1.0.0", [path]), commit)
 
 
 if __name__ == "__main__":

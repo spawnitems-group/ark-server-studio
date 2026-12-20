@@ -25,6 +25,7 @@ import math
 import os
 import re
 import time
+import tempfile
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Iterable, Iterator, Optional, Union
@@ -45,6 +46,14 @@ _OPS = "+-.!"
 
 class IniError(ValueError):
     """Base error for INI problems."""
+
+
+class IniChanged(IniError):
+    """The bytes seen by the editor changed before commit."""
+
+
+class IniRollbackError(IniError):
+    """Another writer or an I/O failure prevented a full rollback."""
 
 
 class IniValueError(IniError):
@@ -571,52 +580,50 @@ class IniDocument:
 
     # ------------------------------------------------------------------ persistence
     def save(self, path: Union[str, Path, None] = None, history_dir: Union[str, Path, None] = None,
-             keep: int = HISTORY_KEEP) -> bool:
+             keep: int = HISTORY_KEEP, *, expected=...) -> bool:
         """Atomically write. If the bytes are identical to the file on disk nothing happens (returns False).
         Before replacing an existing file its previous content is copied to history_dir (last `keep`)."""
         p = Path(path) if path is not None else self.path
         if p is None:
             raise IniError("no path to save to")
         data = self.to_bytes()
-        old = None
-        if p.exists():
-            old = p.read_bytes()
-            if old == data:
-                return False
+        old = p.read_bytes() if p.exists() else None
+        if expected is not ... and expected != old:
+            raise IniChanged()
+        if old == data:
+            return False
         if old is not None and history_dir is not None:
             save_history(history_dir, p.name, old, keep=keep)
-        atomic_write_bytes(p, data)
+        atomic_write_bytes(p, data, expected=old)
         self.path = p
         self.existed = True
         return True
 
 
 # --------------------------------------------------------------------------------------- files & history
-def atomic_write_bytes(path: Union[str, Path], data: bytes, retries: int = 6) -> None:
+def atomic_write_bytes(path: Union[str, Path], data: bytes, retries: int = 6, *, expected=...) -> None:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
-    with open(tmp, "wb") as f:
-        f.write(data)
-        f.flush()
-        try:
-            os.fsync(f.fileno())
-        except OSError:
-            pass
-    delay = 0.05
-    for attempt in range(retries):
-        try:
-            os.replace(tmp, p)
-            return
-        except PermissionError:  # Windows: AV scanner / indexer / editor holds the file briefly
-            if attempt == retries - 1:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
-                raise
-            time.sleep(delay)
-            delay *= 2
+    fd, name = tempfile.mkstemp(prefix=f".{p.name}.", suffix=".tmp", dir=p.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        delay = 0.05
+        for attempt in range(max(1, retries)):
+            try:
+                if expected is not ... and expected != (p.read_bytes() if p.exists() else None):
+                    raise IniChanged()
+                os.replace(name, p)
+                return
+            except PermissionError:
+                if attempt >= retries - 1:
+                    raise
+                time.sleep(delay)
+                delay *= 2
+    finally:
+        Path(name).unlink(missing_ok=True)
 
 
 def _ts() -> str:

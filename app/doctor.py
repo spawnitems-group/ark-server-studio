@@ -27,6 +27,7 @@ from typing import Callable, Optional
 
 from . import opsutil as U
 from .opsutil import msg
+from .mod_diagnosis import ModBisect
 
 _log = logging.getLogger(__name__)
 IS_WINDOWS = os.name == "nt"
@@ -90,10 +91,12 @@ _check_msgs("listing", "Visible in the server list", "In der Serverliste sichtba
                            "Kein Treffer im Listenabruf. Aktiviere unter Inoffiziell „Show Player Servers“ und „Show Password Protected Servers“. Suche nach dem Namen und gib das Passwort im Spiel ein."),
             search_open=("No match in the downloaded list. In Unofficial, turn on Show Player Servers, clear map filters and search by name.",
                          "Kein Treffer im Listenabruf. Aktiviere unter Inoffiziell „Show Player Servers“, wähle alle Karten und suche nach dem Namen."),
+            mismatch=("Another session name is listed at this address. Check the game port, name and pending restart.",
+                      "Unter dieser Adresse steht ein anderer Sitzungsname. Prüfe Spielport, Namen und ausstehenden Neustart."),
             unverified=("List or public IPv4 unavailable. Retry later.", "Liste oder öffentliche IPv4 nicht verfügbar. Prüfe später erneut."),
             absent=("No matching entry. Check UDP {port}, WAN IPv4 and server version. Include password-protected and player servers.",
                     "Kein Eintrag gefunden. Prüfe UDP {port}, WAN-IPv4 und Serverversion. Blende passwortgeschützte und Spieler-Server ein."),
-            ok=("Your server is in the official ARK server list.", "Dein Server steht in der offiziellen ARK-Serverliste."),
+            ok=("Name, public address and port match in ARK’s Unofficial list. Verify joining separately.", "Name, öffentliche Adresse und Port stimmen in der ARK-Liste für inoffizielle Server überein. Prüfe den Beitritt separat."),
             wait=("Not listed yet - new servers need 1-10 minutes after 'online'.", "Noch nicht gelistet - neue Server brauchen 1-10 Minuten nach 'online'."),
             fail=("Your server does not appear in the list. Check the other red items first.",
                   "Dein Server erscheint nicht in der Liste. Prüfe zuerst die anderen roten Punkte."),
@@ -186,10 +189,10 @@ FIX_LABELS = {
     "install_xaudio2_redist": ("Install XAudio2 file", "XAudio2-Datei installieren"),
     "disable_missing_mods": ("Disable missing mods", "Fehlende Mods deaktivieren"),
     "disable_pc_only_mods": ("Disable PC-only mods", "Nur-PC-Mods deaktivieren"),
-    "disable_mod": ("Disable this mod", "Diesen Mod deaktivieren"), "find_broken_mod": ("Find the broken mod", "Kaputten Mod finden"),
-    "safe_mode_start": ("Start in safe mode", "Im abgesicherten Modus starten"),
-    "start_without_asaapi": ("Start without plugins", "Ohne Plugins starten"),
-    "restore_last_good_backup": ("Restore last good backup", "Letztes gutes Backup wiederherstellen"),
+    "disable_mod": ("Disable this mod", "Diesen Mod deaktivieren"), "find_broken_mod": ("Test mods in isolated copies", "Mods in isolierten Kopien testen"),
+    "safe_mode_start": ("Test a copy without optional mods", "Kopie ohne optionale Mods testen"),
+    "start_without_asaapi": ("Test a copy without plugins or optional mods", "Kopie ohne Plugins und optionale Mods testen"),
+    "restore_last_good_backup": ("Review a backup for recovery", "Backup zur Wiederherstellung prüfen"),
     "backup_now": ("Back up now", "Jetzt sichern"), "repair_permissions": ("Repair permissions", "Rechte reparieren"),
     "cleanup_disk": ("Free up space", "Speicher freigeben"), "run_doctor_visibility": ("Run visibility check", "Sichtbarkeit prüfen"),
     "run_doctor_network": ("Run network check", "Netzwerk prüfen"), "set_nobattleye": ("Turn BattlEye off", "BattlEye ausschalten"),
@@ -214,6 +217,20 @@ for _a, (_en, _de) in FIX_LABELS.items():
 R = {k: msg(f"doctor.result.{k}", en, de) for k, en, de in (
     ("guard_failed", "RCON protection could not be verified. Check Windows Firewall.",
      "RCON-Sperre nicht bestätigt. Prüfe die Windows-Firewall."),
+    ("ini_busy", "The installation is busy or another map is running. Stop all maps sharing these files and try again.",
+     "Die Installation ist belegt oder eine andere Karte läuft. Stoppe alle Karten mit gemeinsamen Spieldateien und versuche es erneut."),
+    ("ini_not_applied", "Could not verify the saved settings. Check the INI file and write permissions before trying again.",
+     "Die gespeicherten Einstellungen konnten nicht bestätigt werden. Prüfe die INI und die Schreibrechte vor dem nächsten Versuch."),
+    ("ini_conflict", "A setting has conflicting values or the file changed. Review the INI in Settings before trying again.",
+     "Widersprüchliche Werte oder eine geänderte Datei. Prüfe die INI in den Einstellungen, bevor du es erneut versuchst."),
+    ("rcon_restart", "Repairing RCON requires restarting this server. Players will be disconnected. Restart and check the connection?",
+     "Für die RCON-Reparatur ist ein Neustart nötig. Spieler verlieren die Verbindung. Diesen Server neu starten und RCON prüfen?"),
+    ("rcon_retry", "RCON has not answered yet. Once the world is ready, run Doctor again and check the RCON port.",
+     "RCON antwortet noch nicht. Sobald die Welt bereit ist, starte den Doktor erneut und prüfe den RCON-Port."),
+    ("rcon_configured", "RCON is enabled in the INI. Check the connection in Doctor after the next server start.",
+     "RCON ist in der INI aktiviert. Prüfe die Verbindung nach dem nächsten Serverstart im Doktor."),
+    ("maintenance", "Review all affected maps before updating or verifying game files.",
+     "Prüfe vor dem Update oder der Dateiprüfung alle betroffenen Karten."),
     ("binding_retry", "Run Doctor again and confirm the change.", "Starte den Doktor erneut und bestätige die Änderung."),
     ("started", "Started - follow the progress at the top.", "Gestartet - den Fortschritt siehst du oben."),
     ("done", "Done.", "Erledigt."),
@@ -277,22 +294,34 @@ MANUAL = {k: msg(f"doctor.manual.{k}", en, de) for k, en, de in (
 
 # --------------------------------------------------------------------------- bisect messages
 B = {k: msg(f"bisect.{k}", en, de) for k, en, de in (
-    ("step.vanilla", "Test 1: starting without mods…", "Test 1: Start ohne Mods…"),
-    ("step.full", "Starting with all {n} mods to reproduce the crash…", "Start mit allen {n} Mods, um den Absturz nachzustellen…"),
-    ("step.half", "Test {i}: starting with {n} of the mods…", "Test {i}: Start mit {n} der Mods…"),
-    ("step.stopping", "Stopping the test server…", "Test-Server wird gestoppt…"),
-    ("step.finishing", "Disabling the broken mod and starting normally…", "Kaputter Mod wird deaktiviert, normaler Start…"),
-    ("found", "Found it: mod {mod} ({name}) makes the server crash. It was disabled.",
-     "Gefunden: Mod {mod} ({name}) lässt den Server abstürzen. Er wurde deaktiviert."),
-    ("vanilla_fails", "The server crashes even without mods - the cause is not a mod. See the crash explanation.",
-     "Der Server stürzt auch ohne Mods ab - die Ursache ist kein Mod. Sieh dir die Absturz-Erklärung an."),
-    ("not_reproduced", "With all mods the server started fine this time - no broken mod found.",
-     "Mit allen Mods ist der Server diesmal normal gestartet - kein kaputter Mod gefunden."),
-    ("combination", "No single mod is broken - the crash comes from a combination of: {mods}.",
-     "Kein einzelner Mod ist kaputt - der Absturz kommt von einer Kombination aus: {mods}."),
-    ("no_mods", "This server has no active mods.", "Dieser Server hat keine aktiven Mods."),
-    ("unsupported", "Your manager version cannot start with a custom mod list.", "Diese Manager-Version kann nicht mit eigener Mod-Liste starten."),
-    ("busy", "Another action is running for this server.", "Für diesen Server läuft bereits eine andere Aktion."),
+    ("step.vanilla", "Starting a copy with only the required map…",
+     "Kopie nur mit der erforderlichen Karte starten…"),
+    ("step.full", "Reproducing the crash with all {n} mods…",
+     "Absturz mit allen {n} Mods nachstellen…"),
+    ("step.half", "Trial {i} with {n} mods…",
+     "Test {i} mit {n} Mods…"),
+    ("step.finishing", "Checking the result with a fresh copy…",
+     "Ergebnis mit einer frischen Kopie prüfen…"),
+    ("found", "Mod {mod} ({name}) failed twice in isolation. The remaining set started. All mods are still enabled.",
+     "Mod {mod} ({name}) scheiterte zweimal einzeln. Die übrigen Mods starteten zusammen. Alle Mods bleiben aktiviert."),
+    ("vanilla_fails", "The copy failed even without optional mods. Check the map, world and installation.",
+     "Schon die Kopie ohne optionale Mods scheiterte. Prüfe Karte, Welt und Installation."),
+    ("not_reproduced", "The copy started with all mods. The crash could not be reproduced.",
+     "Die Kopie startete mit allen Mods. Der Absturz ließ sich nicht nachstellen."),
+    ("combination", "Results suggest an interaction or an intermittent failure. Review {mods}. No mods were changed.",
+     "Möglich sind ein Zusammenspiel von Mods oder ein sporadischer Fehler. Prüfe {mods}. Alle Mods bleiben unverändert."),
+    ("no_mods", "No optional mods are active.",
+     "Es sind keine optionalen Mods aktiv."),
+    ("safe", "The copy started without optional mods. Your live world is unchanged.",
+     "Die Kopie startete ohne optionale Mods. Deine echte Welt bleibt unverändert."),
+    ("confirm", "Start isolated trials of the backup from {created}? Each run uses a fresh copy of the game files, temporary disk space and RAM. The original server and mods stay unchanged.",
+     "Backup vom {created} isoliert testen? Jeder Durchlauf nutzt eine frische Kopie der Spieldateien, temporären Speicherplatz und RAM. Server und Mods bleiben unverändert."),
+    ("backup", "Create a backup for this world before testing a copy.",
+     "Erstelle zuerst ein Backup dieser Welt, damit die Kopie getestet werden kann."),
+    ("changed", "The backup, map or mods changed. Review the trial again.",
+     "Backup, Karte oder Mods haben sich geändert. Prüfe die Testauswahl erneut."),
+    ("busy", "Another trial is already running.",
+     "Ein anderer Probestart läuft bereits."),
 )}
 
 
@@ -322,6 +351,7 @@ def _check(cid, status, detail, params=None, fix=None):
         action = fix if isinstance(fix, str) else fix[0]
         base = action.split(":", 1)[0]
         fx = {"action": action, "label_key": f"doctor.fix.{base}", "label": U.text(f"doctor.fix.{base}")}
+        fx["safe"] = base in {"backup_now", "run_doctor_network", "run_doctor_visibility"}
         if base in {"router_help", "check_crls", "remove_old_cert", "fix_map_name", "retry_with_render_fallback", "disable_plugin"}:
             fx.update(safe=False, manual=True)
     return {"id": cid, "status": status, "title_key": title_key, "detail_key": detail_key, "params": params,
@@ -471,10 +501,10 @@ class Doctor:
         self.is_windows = IS_WINDOWS if is_windows is None else is_windows
         self._last: dict = {}
         self._lock = threading.RLock()
-        self.bisect = ModBisect(self)
+        self.bisect = ModBisect(self, B)
         self.actions: dict[str, Callable] = {
-            "install_server": self._fx_install, "update_server": self._fx_update, "repair_install": self._fx_repair,
-            "retry_steamcmd": self._fx_update_plain, "open_firewall": self._fx_firewall,
+            "install_server": self._fx_install, "update_server": self._fx_maintenance, "repair_install": self._fx_maintenance,
+            "retry_steamcmd": self._fx_maintenance, "open_firewall": self._fx_firewall,
             "reassign_ports": self._fx_ports, "resolve_port_conflict": self._fx_ports,
             "check_crls": lambda c, a, p, conf: self._manual("crls"),
             "install_amazon_certs": self._fx_certs, "install_prerequisites": self._fx_prereqs,
@@ -490,6 +520,7 @@ class Doctor:
             "set_nobattleye": self._fx_nobattleye, "rewrite_launch_args": self._fx_launch_args,
             "ini_remove_activemapmod": self._fx_ini_activemapmod, "repair_ini_sections": self._fx_ini_sections,
             "sync_winlive_maxplayers": self._fx_sync_maxplayers, "enable_rcon": self._fx_enable_rcon,
+            "verify_rcon": self._fx_verify_rcon,
             "fix_map_name": lambda c, a, p, conf: self._manual("map", ui="settings"),
             "repair_cluster_dir": self._fx_cluster_dir,
             "retry_with_render_fallback": lambda c, a, p, conf: self._manual("render"),
@@ -506,7 +537,7 @@ class Doctor:
         return getattr(services, name, None)
 
     def start(self) -> None:
-        self.bisect.start()
+        pass  # Disposable trials have no hooks on managed servers.
 
     def stop(self) -> None:
         pass
@@ -705,6 +736,10 @@ class Doctor:
         if net is None or not hasattr(net, "listing"):
             return _skip("listing")
         res = net.listing(c.sid)
+        if res.get("name_mismatch"):
+            return _check("listing", "warn", "mismatch")
+        if res.get("checked_at") and res["checked_at"] < (c.rt.get("online_at") or 0):
+            return _check("listing", "warn", "wait")
         if res.get("listed"):
             return _check("listing", "ok", "ok")
         online_for = time.time() - float(c.rt.get("online_at") or time.time())
@@ -879,7 +914,10 @@ class Doctor:
         if arg:
             p.setdefault("arg", arg)
         ctx = Ctx(self, sid)
-        res = fn(ctx, action, p, confirm)
+        if base in {"enable_rcon", "ini_remove_activemapmod", "repair_ini_sections"}:
+            res = self._protected_ini_fix(ctx, fn, base, p, confirm)
+        else:
+            res = fn(ctx, action, p, confirm)
         res.setdefault("action", action)
         return res
 
@@ -923,21 +961,10 @@ class Doctor:
     def _fx_install(self, c, a, p, conf):
         return self._ok("started", job=self.manager.install(c.srv["install_id"]))
 
-    def _fx_update(self, c, a, p, conf):
-        fn = getattr(self.manager, "autopilot_update", None) if c.running else None
-        if fn is not None:
-            return self._ok("started", job=U.call_compat(fn, c.srv["install_id"], reason="doctor"))
-        return self._fx_update_plain(c, a, p, conf)
-
-    def _fx_update_plain(self, c, a, p, conf):
-        return self._ok("started", job=U.call_compat(self.manager.update, c.srv["install_id"], reason="doctor"))
-
-    def _fx_repair(self, c, a, p, conf):
-        if c.running:
-            cd = int((c.srv.get("auto_update") or {}).get("countdown_min") or 5)
-            return self._ok("started", job=U.call_compat(self.manager.update, c.srv["install_id"], countdown_min=cd,
-                                                          validate=True, reason="repair"))
-        return self._ok("started", job=U.call_compat(self.manager.update, c.srv["install_id"], validate=True, reason="repair"))
+    def _fx_maintenance(self, c, a, p, conf):
+        # The target can share its installation with active maps. Only the
+        # reviewed maintenance plan may grant permission to stop those maps.
+        return {**self._fail("maintenance"), "ui": "maintenance"}
 
     def _fx_restart(self, c, a, p, conf):
         if not c.running:
@@ -948,35 +975,11 @@ class Doctor:
     def _fx_start(self, c, a, p, conf):
         return self._ok("started", job=U.call_compat(self.manager.start, c.sid, reason="doctor"))
 
-    def _start_supports(self, kw: str) -> bool:
-        import inspect
-        try:
-            return kw in inspect.signature(self.manager.start).parameters
-        except (TypeError, ValueError):
-            return False
-
     def _fx_safe_mode(self, c, a, p, conf):
-        if not self._start_supports("safe_mode"):
-            return self._fail("not_supported")
-        if c.running:
-            sj = U.call_compat(self.manager.stop, c.sid, countdown_min=int(p.get("countdown_min", 0)), reason="safe_mode")
-            U.wait_job(sj, 600)
-        return self._ok("started", job=self.manager.start(c.sid, reason="safe_mode", safe_mode=True))
+        return self.bisect.request(c.sid, conf, p.get("token"), safe=True)
 
     def _fx_no_asaapi(self, c, a, p, conf):
-        import inspect
-        try:
-            params = inspect.signature(self.manager.start).parameters
-        except (TypeError, ValueError):
-            params = {}
-        for kw in ("asaapi", "use_asaapi", "plugins"):
-            if kw in params:
-                if c.running:
-                    U.wait_job(U.call_compat(self.manager.stop, c.sid, reason="no_asaapi"), 600)
-                return self._ok("started", job=self.manager.start(c.sid, reason="no_asaapi", **{kw: False}))
-        if "safe_mode" in params:                       # safe mode also skips plugins
-            return self._fx_safe_mode(c, a, p, conf)
-        return self._manual("asaapi")
+        return self._fx_safe_mode(c, a, p, conf)
 
     def _fx_reset_wd(self, c, a, p, conf):
         wd = self._svc("watchdog")
@@ -1089,28 +1092,87 @@ class Doctor:
         self._update_server_cfg(c.sid, lambda s: s.__setitem__("player_slots", n))
         return self._ok("done_restart")
 
-    def _fx_enable_rcon(self, c, a, p, conf):
-        U.safe(getattr(self.manager, "apply_config", lambda s: []), c.sid)
-        if c.running:
-            return self._fx_restart(c, a, p, conf)
+    def _protected_ini_fix(self, c, fn, action, params, confirm):
+        """Use the same installation reservation as the editor, including sibling maps."""
+        from .config_store import ConfigError
+        from .manager import ManagerError
+        from .ue_ini import IniChanged
+        guard = getattr(self.manager, "settings_guard", None)
+        if not callable(guard):
+            return self._fail("ini_busy")
+        try:
+            with self.store.pin_installation(c.sid) as (cfg, installs), guard(c.sid):
+                current = Ctx(self, c.sid)
+                iid = current.srv["install_id"]
+                if iid not in installs or c.inst != current.inst or c.srv != current.srv:
+                    return self._fail("ini_conflict")
+                for srv in cfg["servers"]:
+                    if srv["install_id"] != iid:
+                        continue
+                    sid = srv["id"]
+                    live = self.manager.is_running(sid) or bool(self.manager.runtime(sid).get("pid"))
+                    if sid != c.sid and live:
+                        return self._fail("ini_busy")
+                    if sid == c.sid and live != c.running:
+                        return self._fail("ini_busy")
+                if not current.running or action != "enable_rcon":
+                    return fn(current, action, params, confirm)
+                if not confirm:
+                    return {**self._fail("rcon_restart"), "needs_confirm": True}
+            # Never enqueue while holding a settings reservation. Restart applies
+            # the INI after shutdown. The client must then check RCON independently.
+            if not self.manager.is_running(c.sid):
+                return self._fail("ini_busy")
+            lead = int((c.srv.get("auto_update") or {}).get("countdown_min") or 5)
+            job = U.call_compat(self.manager.restart, c.sid, countdown_min=max(1, lead), reason="doctor_rcon")
+            return self._ok("started", job=job)
+        except (ConfigError, ManagerError, KeyError):
+            return self._fail("ini_busy")
+        except IniChanged:
+            return self._fail("ini_conflict")
+        except (OSError, ValueError):
+            return self._fail("ini_not_applied")
+
+    def _fx_verify_rcon(self, c, a, p, conf):
+        if self._c_rcon(c)["status"] != "ok":
+            return self._fail("rcon_retry")
         return self._ok("done")
+
+    def _fx_enable_rcon(self, c, a, p, conf):
+        from .ue_ini import IniDocument
+        try:
+            warnings = self.manager.apply_config(c.sid)
+            if warnings:
+                return self._fail("ini_not_applied")
+            values = IniDocument.load(c.paths.gus_ini).get_all("ServerSettings", "RCONEnabled")
+            if not values or any(v.strip().lower() not in ("true", "1") for v in values):
+                return self._fail("ini_not_applied")
+        except Exception:  # Fail closed without exposing file paths or passwords in error text.
+            return self._fail("ini_not_applied")
+        return {**self._ok("rcon_configured"), "configured": True}
 
     # -- INI edits (only while stopped: the server rewrites GUS on shutdown)
     def _edit_gus(self, c: Ctx, edit) -> dict:
+        from . import ue_ini
         r = self._require_stopped(c)
         if r:
             return r
-        gus = c.paths.gus_ini
-        if not gus or not Path(gus).is_file():
+        gus = Path(c.paths.gus_ini)
+        if not gus.is_file():
             return self._fail("nothing")
-        text, enc, bom = _read_text(Path(gus))
+        if gus.resolve() != gus.absolute() or gus.stat().st_nlink != 1:
+            return self._fail("ini_conflict")
+        original = gus.read_bytes()
+        text, codec, bom = ue_ini.decode_bytes(original)
+        prefix = original[:3 if codec == "utf-8" else 2] if bom else b""
+        if "\0" in text or prefix + text.encode(codec) != original:
+            return self._fail("ini_conflict")
         new = edit(text)
         if new == text:
             return self._fail("nothing")
-        hist = self.data_dir / "state" / "ini_history" / c.srv.get("install_id", "x")
-        hist.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(gus, hist / f"GameUserSettings.{time.strftime('%Y%m%d-%H%M%S')}.doctor.ini")
-        _write_text(Path(gus), new, enc, bom)
+        hist = self.data_dir / "state" / "ini_history" / c.srv["install_id"]
+        ue_ini.save_history(hist, gus.name, original)
+        ue_ini.atomic_write_bytes(gus, prefix + new.encode(codec), expected=original)
         return self._ok("done")
 
     def _fx_ini_activemapmod(self, c, a, p, conf):
@@ -1118,6 +1180,10 @@ class Doctor:
 
     def _fx_ini_sections(self, c, a, p, conf):
         def edit(t: str) -> str:
+            from .ue_ini import IniChanged
+            endings = set(re.findall(r"\r\n|\n|\r", t))
+            if len(endings) > 1 or "\r" in endings:
+                raise IniChanged()
             nl = "\r\n" if "\r\n" in t else "\n"
             lines = t.split(nl)
             first = next((i for i, ln in enumerate(lines) if ln.strip().startswith("[")), len(lines))
@@ -1125,19 +1191,33 @@ class Doctor:
             if not pre:
                 return t
             rest = [ln for ln in lines[:first] if ln not in pre] + lines[first:]
+            names = [ln.split("=", 1)[0].strip().casefold() for ln in pre]
+            if len(set(names)) != len(names) or not all(names):
+                raise IniChanged()
             sess = [ln for ln in pre if ln.split("=", 1)[0].strip().lower() == "sessionname"]
-            serv = [ln for ln in pre if ln not in sess and ln.split("=", 1)[0].strip().lower() != "maxplayers"]
+            slots = [ln for ln in pre if ln.split("=", 1)[0].strip().lower() == "maxplayers"]
+            serv = [ln for ln in pre if ln not in sess and ln not in slots]
             out = list(rest)
-            for section, keys in (("[ServerSettings]", serv), ("[SessionSettings]", sess)):
+            for section, keys in (("[ServerSettings]", serv), ("[SessionSettings]", sess),
+                                  ("[/Script/Engine.GameSession]", slots)):
                 if not keys:
                     continue
-                idx = next((i for i, ln in enumerate(out) if ln.strip().lower() == section.lower()), None)
-                existing = {ln.split("=", 1)[0].strip().lower() for ln in out if "=" in ln}
-                add = [k for k in keys if k.split("=", 1)[0].strip().lower() not in existing]
-                if idx is None:
-                    out += [section] + add
-                else:
-                    out[idx + 1:idx + 1] = add
+                headers = [i for i, ln in enumerate(out) if ln.strip().casefold() == section.casefold()]
+                if len(headers) > 1:
+                    raise IniChanged()
+                if not headers:
+                    if out and out[-1] == "":
+                        out.pop()
+                        out.extend([section, *keys, ""])
+                    else:
+                        out.extend([section, *keys])
+                    continue
+                idx = headers[0]
+                end = next((i for i in range(idx + 1, len(out)) if out[i].lstrip().startswith("[")), len(out))
+                existing = {ln.split("=", 1)[0].strip().casefold() for ln in out[idx + 1:end] if "=" in ln}
+                if any(ln.split("=", 1)[0].strip().casefold() in existing for ln in keys):
+                    raise IniChanged()
+                out[idx + 1:idx + 1] = keys
             return nl.join(out)
         return self._edit_gus(c, edit)
 
@@ -1200,24 +1280,14 @@ class Doctor:
         bk = self._svc("backups")
         if bk is None:
             return self._fail("not_supported")
-        from .backups import read_manifest_safe
-        best = None
-        for b in bk.list(c.sid)["backups"]:
-            if b.get("label") == "pre-restore" or b.get("invalid"):
-                continue
-            _sid, path = bk.resolve(b["id"])
-            m = read_manifest_safe(path) or {}
-            checks = [f.get("check") for f in m.get("files", []) if str(f.get("path", "")).endswith(".ark")]
-            if checks and all(ch in ("sqlite-ok", "not-sqlite") for ch in checks):
-                best = b
-                break
+        from .backup_trial import latest
+        best, _ = latest(bk, c.sid)
         if best is None:
             return self._fail("no_good_backup")
-        if not conf:
-            k = R["needs_confirm"]
-            return {"ok": False, "needs_confirm": True, "key": k, "text": U.text(k, created=best["created"]),
-                    "params": {"created": best["created"]}, "backup": best}
-        return self._ok("started", job=bk.restore(best["id"], stop=True, countdown_min=int(p.get("countdown_min", 0))))
+        # Always use the backup wizard. A generic confirmation must never
+        # authorise downtime or a world swap without inspecting the target.
+        return {"ok": False, "ui": "backups", "backup_id": best["id"],
+                "key": "doctor.fix.restore_last_good_backup"}
 
     # -- downloads + elevated installers
     def _fx_certs(self, c, a, p, conf):
@@ -1337,7 +1407,7 @@ class Doctor:
         return self._job_from_fn("doctor", c.sid, fn)
 
     def _fx_bisect(self, c, a, p, conf):
-        return self._ok("started", job=self.bisect.run(c.sid))
+        return self.bisect.request(c.sid, conf, p.get("token"))
 
 
 def _read_text(p: Path) -> tuple:
@@ -1348,145 +1418,3 @@ def _read_text(p: Path) -> tuple:
         return raw[3:].decode("utf-8", "replace"), "utf-8", b"\xef\xbb\xbf"
     return raw.decode("utf-8", "replace"), "utf-8", b""
 
-
-def _write_text(p: Path, text: str, enc: str, bom: bytes) -> None:
-    tmp = p.with_name(p.name + ".tmp")
-    tmp.write_bytes(bom + text.encode(enc))
-    os.replace(tmp, p)
-
-
-# =========================================================================== mod bisect
-class ModBisect:
-    """Finds the mod that makes the server crash on start: vanilla test, full test, then halves.
-
-    Each test: start(sid, reason="mod_bisect", mods_override=[...]) -> wait for 'ready' and `stable_s` uptime
-    (= pass) or a crash / timeout (= fail) -> stop. The watchdog is paused meanwhile. The culprit is disabled
-    in the config and the server is started normally at the end."""
-
-    def __init__(self, doctor: Doctor, ready_timeout_s: float = 25 * 60, stable_s: float = 90.0, poll_s: float = 2.0):
-        self.d = doctor
-        self.ready_timeout_s = ready_timeout_s
-        self.stable_s = stable_s
-        self.poll_s = poll_s
-        self._waiters: dict = {}
-        self._lock = threading.Lock()
-
-    def start(self) -> None:
-        for ev in ("ready", "crashed", "stopped"):
-            U.manager_on(self.d.manager, ev, lambda sid, info, _ev=ev: self._signal(sid, _ev))
-
-    def _signal(self, sid: str, ev: str) -> None:
-        with self._lock:
-            w = self._waiters.get(sid)
-        if w is not None:
-            w["events"].append(ev)
-            w["flag"].set()
-
-    def run(self, sid: str):
-        srv = self.d.store.server(sid)
-        mods = [str(m.get("id")) for m in srv.get("mods") or [] if isinstance(m, dict) and m.get("enabled", True)]
-        if not mods:
-            raise U.OpsError(409, "no_mods", B["no_mods"])
-        if not self.d._start_supports("mods_override"):
-            raise U.OpsError(501, "not_supported", B["unsupported"])
-        with self._lock:
-            if sid in self._waiters:
-                raise U.OpsError(409, "busy", B["busy"])
-            self._waiters[sid] = {"events": [], "flag": threading.Event()}
-        job = self.d.jobs.create("mod_bisect", server_id=sid, cancellable=True)
-
-        def fn(job):
-            wd = self.d._svc("watchdog")
-            if wd is not None:
-                U.safe(wd.pause, sid, "mod_bisect")
-            try:
-                return self._bisect(job, sid, mods)
-            finally:
-                with self._lock:
-                    self._waiters.pop(sid, None)
-                if wd is not None:
-                    U.safe(wd.resume, sid)
-                    U.safe(wd.reset, sid)
-        return self.d.jobs.run(job, fn)
-
-    def _test(self, job, sid: str, subset: list, step_key: str, **params) -> bool:
-        job.check_cancel()
-        job.update(step=step_key, message=U.text(step_key, **params))
-        self._stop(sid)
-        with self._lock:
-            w = self._waiters[sid]
-            w["events"].clear()
-            w["flag"].clear()
-        sj = self.d.manager.start(sid, reason="mod_bisect", mods_override=list(subset))
-        deadline = time.time() + self.ready_timeout_s
-        ready_at = None
-        result = None
-        while result is None:
-            job.check_cancel()
-            w["flag"].wait(self.poll_s)
-            w["flag"].clear()
-            evs = list(w["events"])
-            if "crashed" in evs or ("stopped" in evs and ready_at is None):
-                result = False
-            elif ready_at is None and ("ready" in evs or U.runtime(self.d.manager, sid).get("online_at")):
-                ready_at = time.time()
-            elif getattr(sj, "state", None) == "failed" and not U.is_running(self.d.manager, sid):
-                result = False
-            if result is None and ready_at is not None and time.time() - ready_at >= self.stable_s:
-                result = True
-            if result is None and ready_at is None and time.time() > deadline:
-                result = False
-            if result is None and "crashed" not in evs and ready_at is not None and not U.is_running(self.d.manager, sid):
-                result = False
-        self._stop(sid)
-        return result
-
-    def _stop(self, sid: str) -> None:
-        if U.is_running(self.d.manager, sid):
-            job = self.d.manager.stop(sid, countdown_min=0, reason="mod_bisect", backup=False)
-            U.wait_job(job, 600)
-
-    def _bisect(self, job, sid: str, mods: list) -> dict:
-        from .jobs import JobFailed
-        name = {}
-        mods_svc = self.d._svc("mods")
-        n_tests = 0
-
-        def test(subset, key, **params):
-            nonlocal n_tests
-            n_tests += 1
-            job.update(progress=min(95.0, n_tests * 100.0 / (2 * max(1, len(mods)).bit_length() + 3)))
-            return self._test(job, sid, subset, key, **params)
-
-        if not test([], B["step.vanilla"]):
-            raise JobFailed(U.text(B["vanilla_fails"]), B["vanilla_fails"])
-        if test(mods, B["step.full"], n=len(mods)):
-            return {"culprit": None, "key": B["not_reproduced"], "text": U.text(B["not_reproduced"]), "tests": n_tests}
-        cand = list(mods)
-        i = 2
-        while len(cand) > 1:
-            i += 1
-            half = cand[: len(cand) // 2]
-            rest = cand[len(cand) // 2:]
-            if not test(half, B["step.half"], i=i, n=len(half)):
-                cand = half
-                continue
-            i += 1
-            if not test(rest, B["step.half"], i=i, n=len(rest)):
-                cand = rest
-                continue
-            mods_txt = ", ".join(cand)
-            return {"culprit": None, "combination": cand, "key": B["combination"],
-                    "text": U.text(B["combination"], mods=mods_txt), "tests": n_tests}
-        culprit = cand[0]
-        if mods_svc is not None:
-            info = U.safe(mods_svc.info, [culprit], default=[]) or []
-            if info:
-                name[culprit] = info[0].get("name")
-        job.update(progress=97, step=B["step.finishing"], message=U.text(B["step.finishing"]))
-        self.d._disable_mods(sid, [culprit])
-        U.safe(U.call_compat, self.d.manager.start, sid, reason="mod_bisect_done")
-        txt = U.text(B["found"], mod=culprit, name=name.get(culprit) or culprit)
-        self.d.bus.publish("toast", {"level": "success", "key": B["found"], "text": txt,
-                                     "params": {"mod": culprit, "name": name.get(culprit) or culprit}}, sid)
-        return {"culprit": culprit, "name": name.get(culprit), "key": B["found"], "text": txt, "tests": n_tests}

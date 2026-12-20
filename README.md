@@ -19,7 +19,11 @@ Wie lange soll ein Rex zum Aufwachsen brauchen? Welche Mods kommen mit? Mit **AR
 | [![Wachstumsraten und Einstellungen](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Mod-Liste mit Crossplay-Hinweis](docs/screenshots/mods.png)](docs/screenshots/mods.png) | [![Serverprotokoll mit simuliertem Fehler](docs/screenshots/logs.png)](docs/screenshots/logs.png) |
 | Sieh, wie sich deine Werte auf Aufzucht und Prägung auswirken. | Füge einen CurseForge-Link ein und passe die Ladereihenfolge an. | Lies das Protokoll im Server-Tab, auch wenn RCON noch nicht antwortet. |
 
-**Wenn ein Patch kommt** · Der optionale Autopilot warnt die Gruppe per Countdown, speichert die Welt und legt ein Backup an. Nach dem Update von Server und Mods prüft er, ob ihr wieder online seid.
+**Patch am Freitagabend?** In der Wartungsvorschau siehst du vor dem ersten Stopp, welche Karten dieselben Spieldateien nutzen, wer gerade spielt und wo eine Sicherung fehlt. Für die Regel „Nur wenn alle Server leer sind“ prüft Studio die Belegung vor dem Stopp erneut.
+
+[![Die Wartungsvorschau für drei simulierte Karten mit einer laufenden Welt](docs/screenshots/maintenance-de.png)](docs/screenshots/maintenance-de.png)
+
+**Neu in 2.3** · Ein einzelnes Spielerprofil retten, einen Probestart für Mittwochmorgen planen und am zweiten PC nur das Sichern einer ausgewählten Karte erlauben. [Alle Änderungen und Hinweise zum Umstieg](CHANGELOG.md)
 
 ## Inhalt
 
@@ -49,7 +53,7 @@ Wie lange soll ein Rex zum Aufwachsen brauchen? Welche Mods kommen mit? Mit **AR
 2. **Starten.** Öffne **`ARK_Server_Studio.exe`**. Das Studio öffnet ein eigenes Fenster und legt ein Symbol im Infobereich an.
 3. **Dem Assistenten folgen.** Karte wählen → Servername, Passwort und Spielerzahl eingeben → **„Installieren & starten“**.
    Das Studio lädt den Server über SteamCMD (~15 GB, Fortschritt mit Restzeit), schreibt alle Einstellungen und startet ihn.
-   Der erste Start dauert **3–5 Minuten**, bis die Welt erzeugt ist. Sobald die Statusanzeige **„Online“** zeigt, kannst du beitreten.
+   Der erste Start dauert **3–5 Minuten**, bis die Welt erzeugt ist. **„Online“** bestätigt den Serverstart. Ob Freunde beitreten können, prüfst du über die inoffizielle Serverliste und einen Test aus einem anderen Netz.
 
 Fertig. Am Ende zeigt dir der Assistent eine Karte **„So treten deine Freunde bei“** mit Kopier-Knopf.
 
@@ -140,6 +144,10 @@ Alles kostenlos, ohne Pro-Version. Die Oberfläche ist auf Deutsch und Englisch 
 
 ## Backups
 
+**Ein Überlebender fehlt?** Wähle **Spieler retten**, vergleiche die Konto-ID und prüfe das Datum der Sicherung. Stoppe vor dem Einspielen die betroffene Karte und alle Server ihres Clusters. Studio ersetzt nur das gewählte Profil. Prüfe danach Stammesrechte, Inventar und Transfers im Spiel. Der lokale Wiederherstellungsverlauf hilft bei der Rücknahme. Bewahre die zugehörige Sicherheitskopie auf.
+
+**Regelmäßig testen** · Unter **Zeitpläne & Wächter** findest du die Vorlage **Wöchentlicher Probestart**. Sie schlägt Mittwoch um 04:00 Uhr vor und wartet auf eine leere oder gestoppte Welt. Studio muss dafür geöffnet bleiben. Kontrolliere den Ausgang unter **Updates → Aktivität**. Bei unbekannter Belegung fällt der Termin mit dieser Einstellung aus.
+
 **Vor dem Wiederherstellen** zeigt der Mod-Vergleich, ob Projekte fehlen, neu hinzugekommen sind oder in einer anderen Reihenfolge starten. Aktive und passive Mods werden getrennt verglichen. Das Studio vergleicht lokal bekannte CurseForge-Datei-IDs. Bei älteren Backups können Versionsangaben fehlen. Das Studio lädt keine alten Mod-Versionen aus dem Backup. Bei Bedarf kannst du den Server nach dem Einspielen gestoppt lassen.
 
 **Backups → Weitere Aktionen → Probestart** kopiert die installierten Serverdateien und den geprüften Spielstand in einen temporären Ordner. Dafür brauchst du Platz für eine weitere Installation und genügend freien RAM. Der Test verwendet deine aktuelle Mod-Auswahl, frische Einstellungen, eigene Ports und Passwörter. RCON und Cluster-Transfers sind deaktiviert. Verwende ausschließlich vertrauenswürdige lokale Installationen und Mods. ARK kann Onlinedienste aufrufen und Mods herunterladen. Nach dem Startsignal oder Abbruch beendet das Studio die Kopie und entfernt den temporären Ordner. Der Test bestätigt keinen Spielerbeitritt.
@@ -161,15 +169,18 @@ Alles kostenlos, ohne Pro-Version. Die Oberfläche ist auf Deutsch und Englisch 
 ## Fernverwaltung über LAN oder VPN
 
 1. Starte Studio auf beiden Windows-PCs. Am Server-PC öffnest du **Fernverwaltung → Zugriff einrichten**. Wähle die private IPv4-Adresse und einen freien TCP-Port. Der Standard ist 8515. Der Zugriff ist anfangs ausgeschaltet.
-2. Erstelle unter **PC einladen** einen Code. **Lesen** zeigt den Status aller verwalteten Server. **Steuern** erlaubt zusätzlich Start, regulären Stopp mit optionaler Vorwarnung und manuelle Sicherungen. Gib die Einladung nur über einen vertraulichen Weg weiter. Sie gilt fünf Minuten und genau einmal.
+2. Wähle unter **PC einladen** die Server und die Dauer der Freigabe. **Lesen** zeigt den Status dieser Server. Bei **Steuern** bestimmst du, ob Start, regulärer Stopp oder manuelle Sicherung erlaubt sind. Teile die Einladung vertraulich. Sie gilt fünf Minuten und genau einmal.
 3. Am zweiten PC wählst du **Fernverwaltung → PC verbinden**. Gib den Code und die Namen der PCs ein. Auf einem neuen PC kannst du direkt im Einrichtungsassistenten die Fernverwaltung wählen, ohne einen Server zu installieren.
 4. Zum dauerhaften Sperren entziehst du dem PC auf dem Server-PC die Berechtigung. Das Abschalten des Zugriffs pausiert alle Verbindungen. Beim Wiedereinschalten gelten vorhandene Berechtigungen weiter.
+
+Aktualisiere vor dem Koppeln beide PCs. Bestehende Freigaben aus 2.1 behalten ihren bisherigen Umfang, bis du sie einschränkst oder entziehst. Neue Freigaben gelten für die ausgewählten Server. Später hinzugefügte Server bleiben privat. Sichere die Studio-Daten separat und verwende ein aktualisiertes Profil nur mit Studio ab Version 2.3.
 
 Nutze ein vertrauenswürdiges privates Netzwerk oder VPN. Keine Portweiterleitung am Router einrichten. Falls die Windows-Firewall blockiert, schränke die Freigabe auf das private Netz und die IP des steuernden PCs ein. Die Studio-Weboberfläche und RCON werden über die Funktion nicht freigegeben. Die PC-Verbindung nutzt TLS 1.3 mit separaten Schlüsseln. Studio speichert sie unter Windows für das aktuelle Benutzerkonto geschützt und getrennt vom Konfigurationsexport. Der Quellbetrieb benötigt hierfür Python ab 3.13 mit TLS-PSK-Unterstützung.
 
 ## Automatisierung
 
-- **Zeitpläne** nach Uhrzeit und Wochentag (z. B. „täglich 05:00 Neustart“) für Neustart, Stopp, Start, Backup, Update,
+- Die Wartungsansicht zeigt die Reihenfolge der Gruppen. Bei einem Fehler bricht die Warteschlange ab. Prüfe den Zustand der betroffenen Karten unter **Updates → Aktivität**.
+- **Zeitpläne** nach Uhrzeit und Wochentag (z. B. „täglich 05:00 Neustart“) für Neustart, Stopp, Start, Backup, Probestart, Update,
   RCON-Befehl oder Rundnachricht. Neustarts kündigt ein **Countdown im Spiel** an (Deutsch, Englisch oder beides).
 - **Auto-Update** für Server und Mods mit Countdown und, je nach Einstellung, nur wenn niemand online ist.
 - **Absturz-Wächter:** erkennt Abstürze und Hänger (RCON und Log zusammen geprüft) und startet mit wachsender Wartezeit neu.
@@ -195,6 +206,10 @@ und Startprobleme. Jeder Punkt wird in Klartext erklärt und hat, wo möglich, e
 - Sind die **Ports frei**? Gibt es eine **Firewall-Regel**? Sie lässt sich mit einer einzigen Administrator-Abfrage anlegen.
 - Öffentliche IP oder **CGNAT** (dann hilft keine Port-Weiterleitung)? Taucht der Server in der **Serverliste** auf?
 - Genug **RAM und Speicherplatz**, fehlende Laufzeitbibliotheken und typische Absturzursachen.
+
+Bei einem vermuteten Mod-Fehler kann der Doktor den Start mit verschiedenen Mod-Gruppen in temporären Kopien wiederholen. Er verwendet ein geeignetes Backup und prüft einen einzelnen Verdacht erneut. Die aktive Mod-Liste bleibt erhalten. Das Ergebnis kann auch uneindeutig sein.
+
+In der Übersicht trennt Studio Prozess, Startsignal, Listentreffer und den letzten beobachteten Spieler. Die Listensuche prüft Name, öffentliche Adresse und Spielport. Ein Beitritt aus einem anderen Netz bleibt der Test für die Internetverbindung.
 
 Nach einem Absturz zeigt die Seite **Logs → „Erklären“** die wahrscheinliche Ursache (z. B. ein bestimmter Mod oder zu wenig Speicher),
 dazu einen Lösungsvorschlag wie „Mod X deaktivieren und neu starten“.
@@ -333,7 +348,11 @@ How long should it take to raise a Rex? Which mods will your tribe bring along? 
 | [![Server settings and growth rates](docs/screenshots/settings.png)](docs/screenshots/settings.png) | [![Mod list with crossplay warning](docs/screenshots/mods.png)](docs/screenshots/mods.png) | [![Server log with a simulated error](docs/screenshots/logs.png)](docs/screenshots/logs.png) |
 | See how your rates affect maturation and imprint timing. | Paste a CurseForge link and adjust the load order. | Read the log in the server tab even before RCON responds. |
 
-**When a patch lands** · Enable autopilot to warn players with a countdown, save the world and create a backup. After updating the server and mods, Studio checks that your world is back online.
+**A patch on Friday night?** Review shared game files, players and missing backups before the first stop. With the empty-server policy, Studio checks occupancy again before shutdown.
+
+[![Maintenance preview with three simulated maps and one active world](docs/screenshots/maintenance-en.png)](docs/screenshots/maintenance-en.png)
+
+**New in 2.3** · Rescue one survivor, schedule a weekly trial and let a second PC back up just one map. Back up your Studio data before upgrading. Update both PCs. Use Studio 2.3 or later to open profiles with new permissions or trial schedules.
 
 **Before you start** · Allow about 16 GB of free RAM per server and at least 20 GB of disk space. Leave extra room for mods and backups. The host needs internet access. You only need the game to play.
 
@@ -363,13 +382,18 @@ kill only that PID), and graceful server shutdown when the app closes. Also incl
 - **Mods:** add by CurseForge ID or URL, with metadata and update detection.
 - **Servers and clusters:** multiple servers with automatic ports, shared installs and a **cluster** wizard with consistency checks.
 - **Backups** run on a schedule, before updates and on shutdown. Shared folders use per-server retention. Archives without an owner stay untouched during cleanup.
+- **Player recovery** restores one survivor while leaving the world and tribe files in place. Stop the map and its cluster first. Check tribe membership and transfers after restoring. Keep the safety backup to undo the change from restore history.
+- **Weekly trials** start the latest suitable backup in a temporary copy. Keep Studio open. The default Wednesday template skips a busy server or uncertain occupancy. Check **Updates → Activity** for results.
 - **Compare mods** before restoring. Review missing or additional projects, active and passive lists, load order and available CurseForge file IDs. Older backups may lack version information. You can leave the server stopped after restoring.
 - **Trial start** runs a verified save in a temporary installation with the current mod list, fresh settings, separate ports and no RCON or cluster transfers. Allow space and RAM for a second installation. Use trusted servers and mods only. ARK can contact online services and download mods. Startup does not prove that a player can join.
-- **Remote management** connects Windows PCs over a trusted LAN or VPN. On the host, enable access on a private IPv4 address (default TCP 8515). Create a read-only or control invitation and share it privately. Use **Connect PC** on the controller within five minutes. Each code works once. Control allows starting, graceful shutdown and backups for all servers. Revoke a PC on the host to remove its permissions. Disabling access pauses connections and retains paired PCs. Do not forward the port on a router. The local web interface stays private. Studio uses TLS 1.3 PSK and Windows user-scoped key protection. Running this feature from source requires Python 3.13+ with TLS-PSK support.
+- **Remote management** connects Windows PCs over a trusted LAN or VPN. On the host, enable access on a private IPv4 address (default TCP 8515). Create a read-only or control invitation and share it privately. Use **Connect PC** on the controller within five minutes. Each code works once. Choose individual servers, control actions and an expiry time. Existing grants from 2.1 keep their previous permissions until you restrict or revoke them. Revoke a PC on the host to remove its permissions. Disabling access pauses connections and retains paired PCs. Do not forward the port on a router. The local web interface stays private. Studio uses TLS 1.3 PSK and Windows user-scoped key protection. Running this feature from source requires Python 3.13+ with TLS-PSK support.
 - **Verify** checks the ZIP, file sizes and SHA-256 checksums while the server runs. The result is shown for the current session. A test launch is still needed to check compatibility with your mods.
 - **Restore** checks the archive and available disk space before shutdown. Select INI files and cluster transfers separately. Stop other cluster servers before restoring transfers. Damaged or incomplete live saves are preserved for manual recovery when possible. Keep ZIPs private because INI files may contain passwords.
 - **Automation:** time-of-day schedules with in-game countdown (DE/EN), auto-update, crash/hang watchdog with crash-loop guard,
   and restart-when-empty.
+- **Mod diagnosis** tries fresh copies with different mod sets and checks a suspected project again. The active mod list stays unchanged. Some crashes cannot be isolated.
+- **INI review** merges independent edits and lets you compare conflicting lines before saving. Keep a separate copy of any complex edits.
+- **Join checks** distinguish the process, readiness, an Unofficial list match and an observed player. Confirm internet access from another network.
 - **Notifications and Doctor:** Discord webhooks, and a **Doctor** with one-click fixes for "friends can't find my server".
 - **App:** tray icon, start with Windows, command palette (Ctrl+K), dark/light theme, accessibility, and v1 config import.
 
