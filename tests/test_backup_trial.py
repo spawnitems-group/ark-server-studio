@@ -91,8 +91,13 @@ class TrialTests(unittest.TestCase):
             self.assertIn("-mods=12345", command)
             self.assertIn("-passivemods=67890", command)
             self.assertNotIn(port, ports.taken_ports(self.e.store.servers()))
-            self.assertFalse(paths.root.is_relative_to(self.e.install_dir))
-            self.assertTrue(paths.root.is_relative_to(self.e.data))
+            # Windows runners may use the short (8.3) name for TEMP. Check
+            # the physical directory and the complete trial layout.
+            root = paths.root.resolve(strict=True)
+            self.assertFalse(root.is_relative_to(self.e.install_dir.resolve(strict=True)))
+            self.assertEqual(root.name, "server")
+            self.assertTrue(root.parent.name.startswith("trial-"))
+            self.assertTrue(root.parent.parent.samefile(self.e.data))
             self.assertEqual((paths.save_dir / live.name).read_bytes(), world)
             self.assertFalse(paths.exe.exists())
             self.assertFalse(any(f.name in ("Cluster", "Manager") for f in paths.root.parent.rglob("*")))

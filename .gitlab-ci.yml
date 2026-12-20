@@ -44,11 +44,12 @@ build_windows:
   variables:
     CI: "true"
   script:
-    # Python 3.12 like the pinned build requirements (hashes for 3.12-3.14); the runner image ships another version
-    - choco install python312 -y --no-progress
-    - $env:Path = "C:\Python312;C:\Python312\Scripts;" + $env:Path
-    - $env:PYTHON = "C:\Python312\python.exe"
+    # Match the public Windows runtime. The optional fleet service needs TLS 1.3 PSK.
+    - choco install python314 -y --no-progress
+    - $env:Path = "C:\Python314;C:\Python314\Scripts;" + $env:Path
+    - $env:PYTHON = "C:\Python314\python.exe"
     - python --version
+    - python -c "import ssl, sys; assert sys.version_info[:2] == (3, 14) and ssl.HAS_PSK"
     # a version tag must match app/__init__.py __version__ (the release ZIP is named after it)
     - $ver = 'v' + (Select-String -Path app\__init__.py -Pattern '^__version__\s*=\s*.v?([0-9][0-9A-Za-z.\-]*).').Matches[0].Groups[1].Value
     - if ($env:CI_COMMIT_TAG -and $env:CI_COMMIT_TAG -ne $ver) { throw "tag $env:CI_COMMIT_TAG does not match __version__ $ver" }
